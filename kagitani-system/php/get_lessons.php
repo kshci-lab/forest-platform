@@ -123,6 +123,7 @@ try {
         try {
             $has_reflection_id = false;
             $has_reflection_records = false;
+            $has_ai_evaluation = false;
             try {
                 $col = $pdo->query("SHOW COLUMNS FROM {$tbl} LIKE 'reflection_id'");
                 if ($col && $col->rowCount() > 0) $has_reflection_id = true;
@@ -135,12 +136,23 @@ try {
             } catch (Exception $e) {
                 $has_reflection_records = false;
             }
+            if ($has_reflection_records) {
+                try {
+                    $col = $pdo->query("SHOW COLUMNS FROM object_reflection_records LIKE 'ai_evaluation'");
+                    if ($col && $col->rowCount() > 0) $has_ai_evaluation = true;
+                } catch (Exception $e) {
+                    $has_ai_evaluation = false;
+                }
+            }
 
             $latest_reflection_join = '';
             $latest_reflection_where = '';
+            $ai_evaluation_select = "'' AS ai_evaluation";
             if ($has_reflection_id && $has_reflection_records) {
-                $latest_reflection_join = "\n                    LEFT JOIN (\n                        SELECT r1.object_node_id, r1.reflection_id\n                        FROM object_reflection_records r1\n                        JOIN (\n                            SELECT object_node_id, MAX(created_at) AS max_created_at\n                            FROM object_reflection_records\n                            GROUP BY object_node_id\n                        ) r2 ON r1.object_node_id = r2.object_node_id AND r1.created_at = r2.max_created_at\n                    ) latest_ref ON latest_ref.object_node_id = ol.object_node_id";
+                $evaluationColumn = $has_ai_evaluation ? 'r1.ai_evaluation' : 'NULL AS ai_evaluation';
+                $latest_reflection_join = "\n                    LEFT JOIN (\n                        SELECT r1.object_node_id, r1.reflection_id, {$evaluationColumn}\n                        FROM object_reflection_records r1\n                        JOIN (\n                            SELECT object_node_id, MAX(created_at) AS max_created_at\n                            FROM object_reflection_records\n                            GROUP BY object_node_id\n                        ) r2 ON r1.object_node_id = r2.object_node_id AND r1.created_at = r2.max_created_at\n                    ) latest_ref ON latest_ref.object_node_id = ol.object_node_id";
                 $latest_reflection_where = "\n                      AND (ol.reflection_id IS NULL OR ol.reflection_id = '' OR ol.reflection_id = latest_ref.reflection_id)";
+                $ai_evaluation_select = 'latest_ref.ai_evaluation AS ai_evaluation';
             }
 
             $ref_count_sql = "0 AS reflection_record_count";
@@ -150,6 +162,7 @@ try {
 
             // 問いノード（topic-tag）の情報も取得するためにサブクエリを追加
             $sql = "SELECT ol.object_le_id, ol.object_node_id, ol.lesson_learned, ol.why_important, ol.opportunity, ol.created_at, ol.updated_at,
+                    {$ai_evaluation_select},
                     o.content AS node_content, o.node_id,
                     {$ref_count_sql},
                     (SELECT t.content FROM object_nodes t WHERE t.node_id = o.node_id AND t.object_nodes_type = 'topic-tag' AND t.deleted = 0 LIMIT 1) AS topic_tag_content

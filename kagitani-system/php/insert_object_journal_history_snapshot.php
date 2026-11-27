@@ -147,6 +147,8 @@ try {
             'attribution_good' => $reflection['attribution_good'] ?? '',
             'attribution_bad' => $reflection['attribution_bad'] ?? '',
             'reflection_text' => $reflection['reflection_text'] ?? '',
+            'ai_evaluation' => $reflection['ai_evaluation'] ?? '',
+            'emotion' => $reflection['emotion'] ?? '',
             'created_at' => $seqNow,
             'update_at' => $seqNow,
             'updated_at' => $seqNow,

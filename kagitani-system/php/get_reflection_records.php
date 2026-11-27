@@ -31,14 +31,14 @@ if ($lesson_tbl_res && $lesson_tbl_res->num_rows > 0) {
 }
 
 if ($lesson_table_exists && $lesson_has_reflection_id) {
-        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.created_at,
+        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, r.created_at,
                    l.object_le_id, l.lesson_learned, l.why_important, l.opportunity, l.created_at AS lesson_created_at
             FROM object_reflection_records r
             LEFT JOIN `object_lesson-learneds` l ON r.reflection_id = l.reflection_id AND l.deleted = 0
             WHERE r.object_node_id = ?
             ORDER BY r.created_at DESC, l.created_at ASC";
 } else {
-        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.created_at
+        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, r.created_at
             FROM object_reflection_records r
             WHERE r.object_node_id = ?
             ORDER BY r.created_at DESC";
@@ -73,6 +73,8 @@ if ($res) {
                 'attribution' => $row['attribution'],
                 'evaluation_bad' => $row['evaluation_bad'],
                 'attribution_bad' => $row['attribution_bad'],
+                'emotion' => isset($row['emotion']) ? $row['emotion'] : '',
+                'ai_evaluation' => isset($row['ai_evaluation']) ? $row['ai_evaluation'] : '',
                 'created_at' => $row['created_at'],
                 'lessons' => []
             ];

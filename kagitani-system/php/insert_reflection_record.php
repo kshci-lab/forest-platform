@@ -43,6 +43,8 @@ $evaluation_good = $_POST['evaluation_good'] ?? $_POST['success_points'] ?? ($bo
 $evaluation_bad = $_POST['evaluation_bad'] ?? $_POST['failure_points'] ?? ($body['evaluation_bad'] ?? ($body['failure_points'] ?? ''));
 $attribution = $_POST['attribution'] ?? $_POST['attribution_good'] ?? ($body['attribution'] ?? ($body['attribution_good'] ?? ''));
 $attribution_bad = $_POST['attribution_bad'] ?? ($body['attribution_bad'] ?? '');
+$emotion = $_POST['emotion'] ?? ($body['emotion'] ?? '');
+$ai_evaluation = $_POST['ai_evaluation'] ?? ($body['ai_evaluation'] ?? '');
 
 $lessons_raw = $_POST['lessons'] ?? $_POST['lessons_json'] ?? ($body['lessons'] ?? ($body['lessons_json'] ?? null));
 $lessons = [];
@@ -58,11 +60,11 @@ $created_at = date('Y-m-d H:i:s');
 
 $mysqli->begin_transaction();
 try {
-    $stmt = $mysqli->prepare("INSERT INTO object_reflection_records (reflection_id, object_node_id, evaluation_good, attribution, evaluation_bad, attribution_bad, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $mysqli->prepare("INSERT INTO object_reflection_records (reflection_id, object_node_id, evaluation_good, attribution, evaluation_bad, attribution_bad, emotion, ai_evaluation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
     if (!$stmt) {
         throw new Exception('prepare failed: ' . $mysqli->error);
     }
-    $stmt->bind_param('sssssss', $reflection_id, $object_node_id, $evaluation_good, $attribution, $evaluation_bad, $attribution_bad, $created_at);
+    $stmt->bind_param('sssssssss', $reflection_id, $object_node_id, $evaluation_good, $attribution, $evaluation_bad, $attribution_bad, $emotion, $ai_evaluation, $created_at);
     $stmt->execute();
     if ($stmt->error) {
         throw new Exception('insert reflection failed: ' . $stmt->error);

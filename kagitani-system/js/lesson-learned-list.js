@@ -289,12 +289,58 @@
             card.appendChild(whyText);
           }
 
+          // 教訓一覧からも、保存済みの振り返りAI評価を開けるようにする。
+          let savedEvaluation = null;
+          try {
+            savedEvaluation = item.ai_evaluation
+              ? (typeof item.ai_evaluation === 'string' ? JSON.parse(item.ai_evaluation) : item.ai_evaluation)
+              : null;
+          } catch (e) {}
+          if (savedEvaluation && typeof savedEvaluation === 'object') {
+            const evaluationDetails = document.createElement('details');
+            evaluationDetails.style.cssText = 'margin-top:8px;padding-top:6px;border-top:1px solid #f0dfcb;font-size:12px;';
+            evaluationDetails.addEventListener('click', function(e){ e.stopPropagation(); });
+            evaluationDetails.addEventListener('keydown', function(e){ e.stopPropagation(); });
+            const evaluationSummary = document.createElement('summary');
+            evaluationSummary.textContent = (getCurrentLang() === 'en') ? '🤖 View saved AI reflection' : '🤖 保存済みAI評価を見る';
+            evaluationSummary.style.cssText = 'cursor:pointer;color:#7c4a12;font-weight:600;';
+            evaluationDetails.appendChild(evaluationSummary);
+            if (savedEvaluation.summary) {
+              const summaryText = document.createElement('p');
+              summaryText.textContent = savedEvaluation.summary;
+              summaryText.style.cssText = 'margin:6px 0;color:#374151;white-space:pre-wrap;';
+              evaluationDetails.appendChild(summaryText);
+            }
+            (Array.isArray(savedEvaluation.items) ? savedEvaluation.items : []).forEach(function(resultItem) {
+              const resultBlock = document.createElement('div');
+              resultBlock.style.cssText = 'margin:6px 0;padding:6px 8px;background:#fff;border-radius:4px;white-space:pre-wrap;';
+              const resultTitle = document.createElement('strong');
+              resultTitle.textContent = [resultItem.item, resultItem.status].filter(Boolean).join(' — ');
+              resultBlock.appendChild(resultTitle);
+              ['assessment', 'evidence', 'suggestion'].forEach(function(key) {
+                if (!resultItem[key]) return;
+                const line = document.createElement('div');
+                line.textContent = (key === 'evidence' ? '評価根拠: ' : key === 'suggestion' ? '改善案: ' : '') + resultItem[key];
+                line.style.marginTop = '3px';
+                resultBlock.appendChild(line);
+              });
+              evaluationDetails.appendChild(resultBlock);
+            });
+            if (savedEvaluation.coherence) {
+              const coherence = document.createElement('div');
+              coherence.style.cssText = 'margin-top:6px;padding:6px 8px;background:#f8fafc;border-radius:4px;white-space:pre-wrap;';
+              coherence.textContent = ['全体のつながり — ' + (savedEvaluation.coherence.status || ''), savedEvaluation.coherence.assessment, savedEvaluation.coherence.evidence ? '評価根拠: ' + savedEvaluation.coherence.evidence : '', savedEvaluation.coherence.suggestion ? '改善案: ' + savedEvaluation.coherence.suggestion : ''].filter(Boolean).join('\n');
+              evaluationDetails.appendChild(coherence);
+            }
+            card.appendChild(evaluationDetails);
+          }
+
           // make card interactive
           card.setAttribute('role','button');
           card.setAttribute('tabindex','0');
           card.style.cursor = 'pointer';
           card.addEventListener('click', function(e){ e.stopPropagation(); handleLessonCardActivation(item, 'map'); });
-          card.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleLessonCardActivation(item, 'map'); } });
+          card.addEventListener('keydown', function(e){ if(e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); handleLessonCardActivation(item, 'map'); } });
           card.addEventListener('mouseover', function(){ card.style.transform = 'translateY(-2px)'; card.style.boxShadow = '0 6px 16px rgba(0,0,0,0.1)'; });
           card.addEventListener('mouseout', function(){ card.style.transform = 'none'; card.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)'; });
 

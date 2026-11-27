@@ -21,7 +21,16 @@ if (!isset($mysqli)) {
 }
 
 try {
-    $sql = "SELECT object_journal_reflection_id, object_journal_id, journal_history_id, evaluation_good, evaluation_bad, attribution, attribution_bad, created_at, update_at, deleted FROM object_journal_reflections WHERE object_journal_id = ? AND deleted = 0 AND journal_history_id IS NOT NULL ORDER BY created_at ASC";
+    $columns = [];
+    $columnResult = $mysqli->query("SHOW COLUMNS FROM object_journal_reflections");
+    if ($columnResult) {
+        while ($column = $columnResult->fetch_assoc()) $columns[] = $column['Field'];
+        $columnResult->free();
+    }
+    $selectColumns = ['object_journal_reflection_id', 'object_journal_id', 'journal_history_id', 'evaluation_good', 'evaluation_bad', 'attribution', 'attribution_bad', 'created_at', 'update_at', 'deleted'];
+    if (in_array('emotion', $columns, true)) $selectColumns[] = 'emotion';
+    if (in_array('ai_evaluation', $columns, true)) $selectColumns[] = 'ai_evaluation';
+    $sql = "SELECT " . implode(', ', $selectColumns) . " FROM object_journal_reflections WHERE object_journal_id = ? AND deleted = 0 AND journal_history_id IS NOT NULL ORDER BY created_at ASC";
     if ($stmt = $mysqli->prepare($sql)) {
         $debug[] = 'prepared reflection select';
         // object_journal_id may be a string (e.g. 'goal_...'), bind as string

@@ -83,6 +83,7 @@ try {
         if (in_array('evaluation_bad', $refCols)) $selectParts[] = 'evaluation_bad';
         if (in_array('attribution', $refCols)) $selectParts[] = 'attribution';
         if (in_array('reflection_text', $refCols)) $selectParts[] = 'reflection_text';
+        if (in_array('emotion', $refCols)) $selectParts[] = 'emotion';
         if (in_array('object_journal_reflection_id', $refCols)) $selectParts[] = 'object_journal_reflection_id';
         if (in_array('created_at', $refCols)) $orderBy = 'created_at';
         else if (in_array('appeared_at', $refCols)) $orderBy = 'appeared_at';
@@ -101,6 +102,7 @@ try {
                     if (isset($rrow['evaluation_bad']) && $rrow['evaluation_bad'] !== '') $returnPayload['evaluation_bad'] = $rrow['evaluation_bad'];
                     if (isset($rrow['attribution']) && $rrow['attribution'] !== '') $returnPayload['attribution'] = $rrow['attribution'];
                     if (isset($rrow['reflection_text']) && $rrow['reflection_text'] !== '') $returnPayload['application'] = $rrow['reflection_text'];
+                    if (isset($rrow['emotion'])) $returnPayload['emotion'] = $rrow['emotion'];
                     if (isset($rrow['object_journal_reflection_id'])) $returnPayload['object_journal_reflection_id'] = $rrow['object_journal_reflection_id'];
                 }
                 $stmtRef->close();

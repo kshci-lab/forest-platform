@@ -566,6 +566,180 @@
                                     .replace(/\'/g, '&#39;');
                             }
 
+                            function jrValue(el) {
+                                if (!el) return '';
+                                var value = (el.value || '').trim();
+                                if (el.dataset.originalValue && value === el.dataset.translatedValue) return el.dataset.originalValue.trim();
+                                return value;
+                            }
+
+                            function collectJrAiReflection(wrap) {
+                                return {
+                                    emotions: Array.from(wrap.querySelectorAll('input[name="wr_emotion"]:checked')).map(function(input) { return input.value; }),
+                                    emotion_other: jrValue(wrap.querySelector('.wr-emotion-other')),
+                                    emotion_context: jrValue(wrap.querySelector('.wr-emotion-context')),
+                                    went_well: jrValue(wrap.querySelector('.wr-successPoints')),
+                                    went_well_reason: jrValue(wrap.querySelector('.wr-attribution-good')),
+                                    did_not_go_well: jrValue(wrap.querySelector('.wr-failurePoints')),
+                                    did_not_go_well_reason: jrValue(wrap.querySelector('.wr-attribution-bad')),
+                                    lessons: Array.from(wrap.querySelectorAll('.jr-lesson-tab-content')).map(function(content) {
+                                        return {
+                                            lesson: jrValue(content.querySelector('.wr-lesson-focus')),
+                                            why_important: jrValue(content.querySelector('.wr-lesson-why')),
+                                            opportunity: jrValue(content.querySelector('.wr-lesson-when'))
+                                        };
+                                    })
+                                };
+                            }
+
+                            function renderJrAiEvaluation(wrap, rawResult, isSaved) {
+                                var resultEl = wrap && wrap.querySelector('.jr-ai-evaluation-result');
+                                var result = rawResult;
+                                try { if (typeof result === 'string') result = JSON.parse(result); } catch (e) { result = null; }
+                                if (!resultEl || !result || typeof result !== 'object') return;
+                                resultEl.replaceChildren();
+                                resultEl.hidden = false;
+                                var state = document.createElement('div');
+                                state.className = 'jr-ai-evaluation-save-state';
+                                state.textContent = isSaved ? (getCurrentLang() === 'ja' ? '保存済みのAI評価' : 'Saved AI evaluation') : (getCurrentLang() === 'ja' ? '未保存 — 保存ボタンで記録できます' : 'Unsaved — use Save to keep this evaluation');
+                                resultEl.appendChild(state);
+                                if (result.summary) {
+                                    var summary = document.createElement('p'); summary.className = 'jr-ai-evaluation-summary'; summary.textContent = result.summary; resultEl.appendChild(summary);
+                                }
+                                var appendAssessment = function(container, heading, data) {
+                                    if (!data) return;
+                                    var card = document.createElement('article'); card.className = 'jr-ai-evaluation-item';
+                                    var title = document.createElement('strong'); title.textContent = heading; card.appendChild(title);
+                                    [['評価', data.assessment], ['評価根拠', data.evidence], ['改善案', data.suggestion]].forEach(function(pair) {
+                                        if (!pair[1]) return;
+                                        var p = document.createElement('p'); var label = document.createElement('b'); label.textContent = pair[0] + '：';
+                                        p.appendChild(label); p.appendChild(document.createTextNode(pair[1])); card.appendChild(p);
+                                    });
+                                    container.appendChild(card);
+                                };
+                                (Array.isArray(result.items) ? result.items : []).forEach(function(item) {
+                                    appendAssessment(resultEl, [item.item || '', item.status || ''].filter(Boolean).join(' — '), item);
+                                });
+                                if (result.coherence) {
+                                    appendAssessment(resultEl, (getCurrentLang() === 'ja' ? '全体のつながり' : 'Overall coherence') + (result.coherence.status ? ' — ' + result.coherence.status : ''), result.coherence);
+                                }
+                            }
+
+                            function markJrWrapDirty(wrap) {
+                                window.__jr_hasUnsavedChanges = true;
+                                var saveButton = wrap && wrap.querySelector('.jr-save-btn');
+                                if (!saveButton) return;
+                                saveButton.textContent = (getCurrentLang() === 'ja') ? '変更を保存する' : 'Save Changes';
+                                saveButton.style.background = '#2c7a7b';
+                                saveButton.style.color = '#ffffff';
+                                saveButton.disabled = false;
+                            }
+
+                            async function requestJrAiHint(wrap, field) {
+                                var fieldSelectors = { went_well: '.wr-successPoints', did_not_go_well: '.wr-failurePoints', lesson: '.wr-lesson-focus', why_important: '.wr-lesson-why', opportunity: '.wr-lesson-when' };
+                                var textarea = wrap.querySelector(fieldSelectors[field] || '');
+                                var resultEl = wrap.querySelector('.jr-ai-hint-result[data-hint-result="' + field + '"]');
+                                var menu = wrap.querySelector('.jr-ai-context-menu');
+                                if (!textarea) return;
+                                if (!resultEl) {
+                                    resultEl = document.createElement('section');
+                                    resultEl.className = 'jr-ai-hint-result';
+                                    resultEl.dataset.hintResult = field;
+                                    resultEl.setAttribute('aria-live', 'polite');
+                                    textarea.insertAdjacentElement('afterend', resultEl);
+                                }
+                                if (menu) menu.hidden = true;
+                                resultEl.hidden = false;
+                                resultEl.replaceChildren();
+                                var loading = document.createElement('p'); loading.textContent = (getCurrentLang() === 'ja') ? '考えるヒントを作成しています…' : 'Preparing a thinking hint…'; resultEl.appendChild(loading);
+                                wrap.querySelectorAll('.jr-ai-hint-button').forEach(function(button) { button.disabled = true; });
+                                try {
+                                    var response = await fetch('php/ai_reflection_thinking_hint.php', {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ field: field, current_text: textarea.value, language: getCurrentLang(), context: collectJrAiReflection(wrap) })
+                                    });
+                                    var data = await response.json();
+                                    if (!response.ok || !data.success) throw new Error(data.error || 'AIヒントを取得できませんでした。');
+                                    resultEl.replaceChildren();
+                                    var title = document.createElement('strong');
+                                    var fieldTitles = { went_well: 'うまくいった点', did_not_go_well: 'うまくいかなかった点', lesson: '今後意識したいこと（教訓）', why_important: '教訓が大切な理由', opportunity: '教訓を活用できる場面' };
+                                    var englishFieldTitles = { went_well: 'What went well', did_not_go_well: 'What did not go well', lesson: 'Lesson to apply in future activities', why_important: 'Why the lesson matters', opportunity: 'When to apply the lesson' };
+                                    title.textContent = (getCurrentLang() === 'ja' ? fieldTitles[field] : englishFieldTitles[field]) + (getCurrentLang() === 'ja' ? 'を考える視点' : ' — reflection prompts');
+                                    resultEl.appendChild(title);
+                                    if (data.introduction) { var intro = document.createElement('p'); intro.textContent = data.introduction; resultEl.appendChild(intro); }
+                                    (Array.isArray(data.perspectives) ? data.perspectives : []).forEach(function(item) {
+                                        var card = document.createElement('div'); card.className = 'jr-ai-hint-item';
+                                        var heading = document.createElement('strong'); heading.textContent = item.title || (getCurrentLang() === 'ja' ? '考える視点' : 'Perspective'); card.appendChild(heading);
+                                        var question = document.createElement('p'); question.textContent = (getCurrentLang() === 'ja' ? '考える問い：' : 'Question: ') + (item.question || ''); card.appendChild(question);
+                                        var reason = document.createElement('p'); reason.textContent = (getCurrentLang() === 'ja' ? 'この視点が役立つ理由：' : 'Why this may help: ') + (item.reason || ''); card.appendChild(reason);
+                                        resultEl.appendChild(card);
+                                    });
+                                    if (data.encouragement) { var encouragement = document.createElement('p'); encouragement.textContent = data.encouragement; resultEl.appendChild(encouragement); }
+                                } catch (error) {
+                                    resultEl.replaceChildren(); var errorText = document.createElement('p'); errorText.className = 'jr-ai-hint-error'; errorText.textContent = error.message || 'AIヒントを取得できませんでした。'; resultEl.appendChild(errorText);
+                                } finally {
+                                    wrap.querySelectorAll('.jr-ai-hint-button').forEach(function(button) { button.disabled = false; });
+                                }
+                            }
+
+                            async function requestJrAiEvaluation(wrap) {
+                                var button = wrap.querySelector('.jr-ai-evaluate-button');
+                                var resultEl = wrap.querySelector('.jr-ai-evaluation-result');
+                                if (!button || !resultEl) return;
+                                button.disabled = true;
+                                button.textContent = (getCurrentLang() === 'ja') ? 'AIが評価しています…' : 'Evaluating…';
+                                resultEl.hidden = false; resultEl.replaceChildren();
+                                var loading = document.createElement('p'); loading.textContent = (getCurrentLang() === 'ja') ? '教訓と振り返りを評価しています…' : 'Evaluating the reflection and lessons…'; resultEl.appendChild(loading);
+                                try {
+                                    var response = await fetch('php/ai_reflection_evaluation.php', {
+                                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ language: getCurrentLang(), reflection: collectJrAiReflection(wrap) })
+                                    });
+                                    var result = await response.json();
+                                    if (!response.ok || !result.success) throw new Error(result.error || 'AI評価に失敗しました。');
+                                    var evaluation = { summary: result.summary || '', items: result.items || [], coherence: result.coherence || null };
+                                    wrap.dataset.aiEvaluation = JSON.stringify(evaluation);
+                                    renderJrAiEvaluation(wrap, evaluation, false);
+                                    markJrWrapDirty(wrap);
+                                } catch (error) {
+                                    resultEl.replaceChildren(); var errorText = document.createElement('p'); errorText.className = 'jr-ai-hint-error'; errorText.textContent = error.message || 'AI評価に失敗しました。'; resultEl.appendChild(errorText);
+                                } finally {
+                                    button.disabled = false;
+                                    button.textContent = (getCurrentLang() === 'ja') ? '🤖 教訓をAI評価' : '🤖 Evaluate lessons with AI';
+                                }
+                            }
+
+                            function wireJrAiControls(wrap) {
+                                if (!wrap || wrap._jrAiControlsBound) return;
+                                wrap._jrAiControlsBound = true;
+                                wrap.querySelectorAll('.jr-ai-hint-button').forEach(function(button) {
+                                    button.addEventListener('click', function() { requestJrAiHint(wrap, button.dataset.hintField); });
+                                });
+                                var menu = wrap.querySelector('.jr-ai-context-menu');
+                                var menuButton = menu && menu.querySelector('button');
+                                if (menuButton) menuButton.addEventListener('click', function() {
+                                    var field = wrap.dataset.jrHintField;
+                                    if (field) requestJrAiHint(wrap, field);
+                                    wrap.dataset.jrHintField = '';
+                                });
+                                wrap.addEventListener('contextmenu', function(event) {
+                                    var textarea = event.target.closest('.wr-successPoints, .wr-failurePoints, .wr-lesson-focus, .wr-lesson-why, .wr-lesson-when');
+                                    if (!textarea) return;
+                                    event.preventDefault();
+                                    if (!menu) return;
+                                    var fieldByClass = { 'wr-successPoints': 'went_well', 'wr-failurePoints': 'did_not_go_well', 'wr-lesson-focus': 'lesson', 'wr-lesson-why': 'why_important', 'wr-lesson-when': 'opportunity' };
+                                    wrap.dataset.jrHintField = Object.keys(fieldByClass).find(function(className) { return textarea.classList.contains(className); }) || '';
+                                    menu.hidden = false;
+                                    menu.style.left = Math.max(8, Math.min(event.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+                                    menu.style.top = Math.max(8, Math.min(event.clientY, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+                                });
+                                wrap.addEventListener('pointerdown', function(event) {
+                                    if (!event.target.closest('.jr-ai-context-menu') && menu) { menu.hidden = true; wrap.dataset.jrHintField = ''; }
+                                });
+                                var evalButton = wrap.querySelector('.jr-ai-evaluate-button');
+                                if (evalButton) evalButton.addEventListener('click', function() { requestJrAiEvaluation(wrap); });
+                            }
+
                             function formatJrDateTime(ts) {
                                 if (!ts) return '';
                                 var clean = String(ts).replace(/\.\d+$/, '');
@@ -705,6 +879,26 @@
                                         var lessonsCls = lessonsChanged ? 'jr-history-section jr-history-changed' : 'jr-history-section jr-history-unchanged';
                                         if (oldLessons.length > lessons.length) lessonsCls = 'jr-history-section jr-history-changed';
 
+                                        var aiEvaluationHtml = '';
+                                        try {
+                                            var savedEvaluation = rec.ai_evaluation ? (typeof rec.ai_evaluation === 'string' ? JSON.parse(rec.ai_evaluation) : rec.ai_evaluation) : null;
+                                            if (savedEvaluation) {
+                                                aiEvaluationHtml = '<div class="jr-history-section jr-history-ai-evaluation"><div class="jr-history-section-title">🤖 ' + (getCurrentLang() === 'ja' ? 'AI評価' : 'AI evaluation') + '</div>'
+                                                    + (savedEvaluation.summary ? '<p>' + escapeHtml(savedEvaluation.summary) + '</p>' : '')
+                                                    + (Array.isArray(savedEvaluation.items) ? savedEvaluation.items.map(function(item) {
+                                                        return '<div class="jr-history-ai-item"><strong>' + escapeHtml([item.item || '', item.status || ''].filter(Boolean).join(' — ')) + '</strong>'
+                                                            + (item.assessment ? '<p>' + escapeHtml(item.assessment) + '</p>' : '')
+                                                            + (item.evidence ? '<p><b>' + (getCurrentLang() === 'ja' ? '評価根拠：' : 'Evidence: ') + '</b>' + escapeHtml(item.evidence) + '</p>' : '')
+                                                            + (item.suggestion ? '<p><b>' + (getCurrentLang() === 'ja' ? '改善案：' : 'Suggestion: ') + '</b>' + escapeHtml(item.suggestion) + '</p>' : '') + '</div>';
+                                                    }).join('') : '')
+                                                    + (savedEvaluation.coherence ? '<div class="jr-history-ai-item"><strong>' + escapeHtml((getCurrentLang() === 'ja' ? '全体のつながり' : 'Overall coherence') + (savedEvaluation.coherence.status ? ' — ' + savedEvaluation.coherence.status : '')) + '</strong>'
+                                                        + (savedEvaluation.coherence.assessment ? '<p>' + escapeHtml(savedEvaluation.coherence.assessment) + '</p>' : '')
+                                                        + (savedEvaluation.coherence.evidence ? '<p><b>' + (getCurrentLang() === 'ja' ? '評価根拠：' : 'Evidence: ') + '</b>' + escapeHtml(savedEvaluation.coherence.evidence) + '</p>' : '')
+                                                        + (savedEvaluation.coherence.suggestion ? '<p><b>' + (getCurrentLang() === 'ja' ? '改善案：' : 'Suggestion: ') + '</b>' + escapeHtml(savedEvaluation.coherence.suggestion) + '</p>' : '') + '</div>' : '')
+                                                    + '</div>';
+                                            }
+                                        } catch (evaluationError) { console.warn('could not render saved SRL AI evaluation', evaluationError); }
+
                                         var title = (getCurrentLang() === 'ja') ? ('内省 #' + (rIdx + 1)) : ('Reflection #' + (rIdx + 1));
                                         var lessonTitle = (getCurrentLang() === 'ja') ? '教訓' : 'Lesson';
                                         var goodTitle = (getCurrentLang() === 'ja') ? 'うまくいった点' : 'What went well?';
@@ -719,6 +913,7 @@
                                             + '<div class="jr-history-section-title"><span class="jr-history-icon">💡</span>' + lessonTitle + '</div>'
                                             + '<div class="jr-history-lesson-list">' + lessonsHtml + '</div>'
                                             + '</div>'
+                                            + aiEvaluationHtml
                                             + '<div class="' + goodCls + '">'
                                             + '<div class="jr-history-section-title good"><span class="jr-history-icon">😊</span>' + goodTitle + '</div>'
                                             + '<div class="jr-history-section-content jr-trans-history">' + (goodDiff.html || '-') + '</div>'
@@ -1058,6 +1253,7 @@
                                 try {
                                     // Wire lesson tabs within this wrap
                                     wireLessonTabs(wrap);
+                                    wireJrAiControls(wrap);
                                 } catch (e) { console.warn('wireInfoWrapInteractions failed', e); }
                             }
                             
@@ -1396,6 +1592,52 @@
                             infoHeader.style.fontWeight = '700';
                             infoHeaderWrap.appendChild(infoHeader);
 
+                            // Gibbs reflection starts with an optional emotion check-in.
+                            var emotionSection = document.createElement('fieldset');
+                            emotionSection.className = 'jr-emotion-section';
+                            var emotionLegend = document.createElement('legend');
+                            emotionLegend.textContent = (getCurrentLang() === 'ja') ? '今回の活動を振り返って、どのような気持ちでしたか？（複数選択可）' : 'How did you feel about this activity? (Select all that apply)';
+                            emotionSection.appendChild(emotionLegend);
+                            var emotionOptions = [
+                                ['安心した', 'Relieved'], ['自信があった', 'Confident'], ['楽しかった', 'Enjoyed it'],
+                                ['手応えがあった', 'Felt accomplished'], ['戸惑った', 'Confused'], ['不安だった', 'Anxious'],
+                                ['悔しかった', 'Frustrated'], ['焦った', 'Rushed'], ['特にない', 'None in particular'], ['その他', 'Other']
+                            ];
+                            emotionOptions.forEach(function(option) {
+                                var label = document.createElement('label');
+                                label.className = 'jr-emotion-option';
+                                var checkbox = document.createElement('input');
+                                checkbox.type = 'checkbox';
+                                checkbox.name = 'wr_emotion';
+                                checkbox.value = option[0];
+                                label.appendChild(checkbox);
+                                label.appendChild(document.createTextNode(getCurrentLang() === 'ja' ? option[0] : option[1]));
+                                emotionSection.appendChild(label);
+                            });
+                            var emotionOther = document.createElement('textarea');
+                            emotionOther.className = 'jr-textarea wr-emotion-other';
+                            emotionOther.rows = 1;
+                            emotionOther.placeholder = (getCurrentLang() === 'ja') ? 'その他の気持ちを入力してください' : 'Describe the other feeling';
+                            emotionOther.hidden = true;
+                            emotionSection.appendChild(emotionOther);
+                            var emotionContextLabel = document.createElement('label');
+                            emotionContextLabel.className = 'jr-label';
+                            emotionContextLabel.textContent = (getCurrentLang() === 'ja') ? 'そう感じたのは、どのような場面でしたか？（任意）' : 'What situation made you feel this way? (Optional)';
+                            emotionSection.appendChild(emotionContextLabel);
+                            var emotionContext = document.createElement('textarea');
+                            emotionContext.className = 'jr-textarea wr-emotion-context';
+                            emotionContext.rows = 1;
+                            emotionContext.placeholder = (getCurrentLang() === 'ja') ? '場面を任意で記入してください' : 'Optionally describe the situation';
+                            emotionSection.appendChild(emotionContext);
+                            emotionSection.addEventListener('change', function(event) {
+                                if (event.target && event.target.name === 'wr_emotion') {
+                                    var otherChecked = Array.from(emotionSection.querySelectorAll('input[name="wr_emotion"]')).some(function(input) { return input.checked && input.value === 'その他'; });
+                                    emotionOther.hidden = !otherChecked;
+                                    if (!otherChecked) emotionOther.value = '';
+                                }
+                            });
+                            infoWrap.appendChild(emotionSection);
+
                             // Success / Failure side-by-side with attribution inside each card
                             var evalWrap = document.createElement('div');
                             evalWrap.className = 'jr-eval-wrap';
@@ -1413,6 +1655,18 @@
                             successTa.className = 'jr-textarea wr-successPoints';
                             successDiv.appendChild(successLabel);
                             successDiv.appendChild(successTa);
+                            var successHintButton = document.createElement('button');
+                            successHintButton.type = 'button';
+                            successHintButton.className = 'jr-ai-hint-button';
+                            successHintButton.dataset.hintField = 'went_well';
+                            successHintButton.textContent = (getCurrentLang() === 'ja') ? '💡 考えるヒント' : '💡 Thinking hint';
+                            successDiv.appendChild(successHintButton);
+                            var successHintResult = document.createElement('section');
+                            successHintResult.className = 'jr-ai-hint-result';
+                            successHintResult.dataset.hintResult = 'went_well';
+                            successHintResult.setAttribute('aria-live', 'polite');
+                            successHintResult.hidden = true;
+                            successDiv.appendChild(successHintResult);
                             // Good attribution nested inside success card
                             var agLabel = document.createElement('label');
                             agLabel.textContent = (getCurrentLang() === 'ja') ? 'なぜそうなったと思いますか？' : 'Why do you think so?';
@@ -1438,6 +1692,18 @@
                             failureTa.className = 'jr-textarea wr-failurePoints';
                             failureDiv.appendChild(failureLabel);
                             failureDiv.appendChild(failureTa);
+                            var failureHintButton = document.createElement('button');
+                            failureHintButton.type = 'button';
+                            failureHintButton.className = 'jr-ai-hint-button';
+                            failureHintButton.dataset.hintField = 'did_not_go_well';
+                            failureHintButton.textContent = (getCurrentLang() === 'ja') ? '💡 考えるヒント' : '💡 Thinking hint';
+                            failureDiv.appendChild(failureHintButton);
+                            var failureHintResult = document.createElement('section');
+                            failureHintResult.className = 'jr-ai-hint-result';
+                            failureHintResult.dataset.hintResult = 'did_not_go_well';
+                            failureHintResult.setAttribute('aria-live', 'polite');
+                            failureHintResult.hidden = true;
+                            failureDiv.appendChild(failureHintResult);
                             // Bad attribution nested inside failure card
                             var abLabel = document.createElement('label');
                             abLabel.textContent = (getCurrentLang() === 'ja') ? 'なぜそうなったと思いますか？' : 'Why do you think so?';
@@ -1452,9 +1718,17 @@
 
                             evalWrap.appendChild(successDiv);
                             evalWrap.appendChild(failureDiv);
+                            var hintContextMenu = document.createElement('div');
+                            hintContextMenu.className = 'jr-ai-context-menu';
+                            hintContextMenu.hidden = true;
+                            var hintContextButton = document.createElement('button');
+                            hintContextButton.type = 'button';
+                            hintContextButton.textContent = (getCurrentLang() === 'ja') ? '💡 AIに聞く' : '💡 Ask AI';
+                            hintContextMenu.appendChild(hintContextButton);
                             // insert header wrapper then evaluation block
                             infoWrap.appendChild(infoHeaderWrap);
                             infoWrap.appendChild(evalWrap);
+                            infoWrap.appendChild(hintContextMenu);
 
                             // Lesson section with tabs
                             var lessonDiv = document.createElement('div');
@@ -1469,6 +1743,16 @@
                             var lessonTabContentContainer = document.createElement('div');
                             lessonTabContentContainer.className = 'jr-lesson-tab-content-container';
                             lessonDiv.appendChild(lessonTabContentContainer);
+                            var aiEvaluationButton = document.createElement('button');
+                            aiEvaluationButton.type = 'button';
+                            aiEvaluationButton.className = 'jr-ai-evaluate-button';
+                            aiEvaluationButton.textContent = (getCurrentLang() === 'ja') ? '🤖 教訓をAI評価' : '🤖 Evaluate lessons with AI';
+                            lessonDiv.appendChild(aiEvaluationButton);
+                            var aiEvaluationResult = document.createElement('section');
+                            aiEvaluationResult.className = 'jr-ai-evaluation-result';
+                            aiEvaluationResult.setAttribute('aria-live', 'polite');
+                            aiEvaluationResult.hidden = true;
+                            lessonDiv.appendChild(aiEvaluationResult);
                             
                             // Add "+" button for new lessons
                             var addLessonTabBtn = document.createElement('button');
@@ -1812,6 +2096,14 @@
                                     if (!wrap || !rf) return;
                                     // attach reflection id
                                     try { if (rf.object_journal_reflection_id) wrap.dataset.objectJournalReflectionId = rf.object_journal_reflection_id; } catch(e){}
+                                    if (rf.ai_evaluation) {
+                                        wrap.dataset.aiEvaluation = (typeof rf.ai_evaluation === 'string') ? rf.ai_evaluation : JSON.stringify(rf.ai_evaluation);
+                                        renderJrAiEvaluation(wrap, rf.ai_evaluation, true);
+                                    } else {
+                                        delete wrap.dataset.aiEvaluation;
+                                        var oldEvaluation = wrap.querySelector('.jr-ai-evaluation-result');
+                                        if (oldEvaluation) { oldEvaluation.replaceChildren(); oldEvaluation.hidden = true; }
+                                    }
                                     // set evaluation and attribution
                                     var sp = wrap.querySelector('.wr-successPoints'); if (sp) sp.value = rf.evaluation_good || '';
                                     var fb = wrap.querySelector('.wr-failurePoints'); if (fb) fb.value = rf.evaluation_bad || '';
@@ -1953,11 +2245,29 @@
                                                     var val_good = (typeof refl.evaluation_good !== 'undefined' && refl.evaluation_good !== null) ? refl.evaluation_good : (typeof fres.evaluation_good !== 'undefined' ? fres.evaluation_good : fres.success_points || '');
                                                     var val_bad = (typeof refl.evaluation_bad !== 'undefined' && refl.evaluation_bad !== null) ? refl.evaluation_bad : (typeof fres.evaluation_bad !== 'undefined' ? fres.evaluation_bad : fres.failure_points || '');
                                                     var val_attr = (typeof refl.attribution !== 'undefined' && refl.attribution !== null) ? refl.attribution : (typeof fres.attribution !== 'undefined' ? fres.attribution : fres.completion_reason || '');
+                                                    var emotionData = refl.emotion || fres.emotion || '';
 
                                                     if (document.getElementById('wr_successPoints')) document.getElementById('wr_successPoints').value = val_good || '';
                                                     if (document.getElementById('wr_failurePoints')) document.getElementById('wr_failurePoints').value = val_bad || '';
                                                     // legacy 'completionReason' now maps to attribution_good
                                                     if (document.getElementById('wr_attribution_good')) document.getElementById('wr_attribution_good').value = val_attr || '';
+                                                    if (emotionData) {
+                                                        try {
+                                                            var savedEmotion = typeof emotionData === 'string' ? JSON.parse(emotionData) : emotionData;
+                                                            var emotionSection = document.querySelector('.jr-emotion-section');
+                                                            if (emotionSection && savedEmotion && typeof savedEmotion === 'object') {
+                                                                var selections = Array.isArray(savedEmotion.selections) ? savedEmotion.selections : [];
+                                                                emotionSection.querySelectorAll('input[name="wr_emotion"]').forEach(function(input) {
+                                                                    input.checked = selections.indexOf(input.value) !== -1;
+                                                                });
+                                                                var otherEl = emotionSection.querySelector('.wr-emotion-other');
+                                                                var otherSelected = selections.indexOf('その他') !== -1;
+                                                                if (otherEl) { otherEl.hidden = !otherSelected; otherEl.value = savedEmotion.other || ''; }
+                                                                var contextEl = emotionSection.querySelector('.wr-emotion-context');
+                                                                if (contextEl) contextEl.value = savedEmotion.context || '';
+                                                            }
+                                                        } catch (emotionParseError) { console.warn('emotion prefill failed', emotionParseError); }
+                                                    }
 
                                                     // keep lesson fields reset here; they'll be populated below from fres.additional_lessons / items / lessons
                                                     if (document.getElementById('wr_lesson_focus')) document.getElementById('wr_lesson_focus').value = '';
@@ -2709,6 +3019,9 @@ nodeWrap.appendChild(nodeContentWrap);
 
                                     var allWraps = Array.from(modal.querySelectorAll('.jr-info-wrap'));
                                     var reflectionsPayload = allWraps.map(function (w) {
+                                        var emotionSelections = Array.from(w.querySelectorAll('input[name="wr_emotion"]:checked')).map(function(input) { return input.value; });
+                                        var emotionOtherEl = w.querySelector('.wr-emotion-other');
+                                        var emotionContextEl = w.querySelector('.wr-emotion-context');
                                         var spEl = w.querySelector('.wr-successPoints');
                                         var fbEl = w.querySelector('.wr-failurePoints');
                                         var agEl = w.querySelector('.wr-attribution-good');
@@ -2750,12 +3063,14 @@ nodeWrap.appendChild(nodeContentWrap);
                                         }
 
                                         return {
+                                            emotion: JSON.stringify({ selections: emotionSelections, other: getValOrOriginal(emotionOtherEl), context: getValOrOriginal(emotionContextEl) }),
                                             evaluation_good: successPoints,
                                             evaluation_bad: failurePoints,
                                             attribution: attributionGoodVal,
                                             attribution_good: attributionGoodVal,
                                             attribution_bad: attributionBadVal,
                                             reflection_text: reflectionText,
+                                            ai_evaluation: w.dataset.aiEvaluation || '',
                                             lessons: lessonsArr
                                         };
                                     });
@@ -2850,6 +3165,24 @@ nodeWrap.appendChild(nodeContentWrap);
                                         sb.style.color = '#ffffff';
                                         sb.disabled = false;
                                     }
+                                }
+                            });
+                            modalContent.addEventListener('change', function(e) {
+                                if (!e.target.matches('input[name="wr_emotion"]')) return;
+                                var emotionSection = e.target.closest('.jr-emotion-section');
+                                if (emotionSection) {
+                                    var otherSelected = Array.from(emotionSection.querySelectorAll('input[name="wr_emotion"]')).some(function(input) { return input.checked && input.value === 'その他'; });
+                                    var otherInput = emotionSection.querySelector('.wr-emotion-other');
+                                    if (otherInput) { otherInput.hidden = !otherSelected; if (!otherSelected) otherInput.value = ''; }
+                                }
+                                window.__jr_hasUnsavedChanges = true;
+                                var currentWrap = e.target.closest('.jr-info-wrap');
+                                var sb = currentWrap ? currentWrap.querySelector('.jr-save-btn') : null;
+                                if (sb) {
+                                    sb.textContent = (getCurrentLang() === 'ja') ? '変更を保存する' : 'Save Changes';
+                                    sb.style.background = '#2c7a7b';
+                                    sb.style.color = '#ffffff';
+                                    sb.disabled = false;
                                 }
                             });
 

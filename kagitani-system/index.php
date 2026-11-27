@@ -267,6 +267,7 @@ try {
         <script type="module" src="js/object-network-main.js"></script>
         <script type="text/javascript" src="js/object-network.js?v=<?=time()+16?>"></script>
         <link rel="stylesheet" type="text/css" href="css/object-network.css" />
+        <link rel="stylesheet" type="text/css" href="css/research-overview.css?v=<?=time()?>">
         <link rel="stylesheet" type="text/css" href="css/feedbackTooltip.css" />
         <script type="text/javascript" src="js/timeline_slider.js"></script>
         <script type="text/javascript" src="js/goal_list.js?v=<?=time()?>"></script>
@@ -556,6 +557,17 @@ try {
                 'weeklyGoalEndLabel': '終了日',
                 'addWeeklyGoalBtnText': '追加',
                 'show-lessons-btn': '教訓一覧',
+                'researchOverviewButtonText': '研究概要',
+                'researchOverviewTitle': '研究概要',
+                'researchOverviewDescription': 'このマップで扱う研究について記入してください。内容はいつでも編集できます。',
+                'researchOverviewGoalLabel': '研究の目標',
+                'researchOverviewGoalPlaceholder': '研究を通して明らかにしたいこと、目指す状態',
+                'researchOverviewBackgroundLabel': '研究の背景',
+                'researchOverviewBackgroundPlaceholder': '研究に取り組む理由、解決したい課題や状況',
+                'researchOverviewContentLabel': '研究の内容',
+                'researchOverviewContentPlaceholder': '対象、活動、方法など研究で行うこと',
+                'researchOverviewSave': '保存',
+                'researchOverviewCancel': '閉じる',
                 'exportWeeklyGoalBtnText': '振り返る',
                 'editWeeklyGoalBtnText': '編集',
                 'deleteWeeklyGoalBtnText': '削除',
@@ -630,6 +642,17 @@ try {
                 'weeklyGoalEndLabel': 'End Date',
                 'addWeeklyGoalBtnText': 'Add',
                 'show-lessons-btn': 'Lesson learnt',
+                'researchOverviewButtonText': 'Research Overview',
+                'researchOverviewTitle': 'Research Overview',
+                'researchOverviewDescription': 'Describe the research represented by this map. You can edit it at any time.',
+                'researchOverviewGoalLabel': 'Research goal',
+                'researchOverviewGoalPlaceholder': 'What you want to clarify or achieve through this research',
+                'researchOverviewBackgroundLabel': 'Research background',
+                'researchOverviewBackgroundPlaceholder': 'Why you are conducting this research and the problem or situation',
+                'researchOverviewContentLabel': 'Research content',
+                'researchOverviewContentPlaceholder': 'The participants, activities, and methods used in the research',
+                'researchOverviewSave': 'Save',
+                'researchOverviewCancel': 'Close',
                 'exportWeeklyGoalBtnText': 'Reflection',
                 'editWeeklyGoalBtnText': 'Edit',
                 'deleteWeeklyGoalBtnText': 'Delete',
@@ -945,6 +968,17 @@ try {
             if (mediumGoalInput) {
                 mediumGoalInput.placeholder = langDict[lang]['mediumGoalTextPlaceholder'];
             }
+            var overviewPlaceholders = {
+                researchOverviewGoal: 'researchOverviewGoalPlaceholder',
+                researchOverviewBackground: 'researchOverviewBackgroundPlaceholder',
+                researchOverviewContent: 'researchOverviewContentPlaceholder'
+            };
+            Object.keys(overviewPlaceholders).forEach(function(id) {
+                var field = document.getElementById(id);
+                if (field && langDict[lang][overviewPlaceholders[id]]) field.placeholder = langDict[lang][overviewPlaceholders[id]];
+            });
+            var overviewButton = document.getElementById('researchOverviewOpen');
+            if (overviewButton) overviewButton.setAttribute('data-tooltip', lang === 'ja' ? '研究概要を閲覧・編集する' : 'View or edit the research overview');
 
             // 個別のtitle（ツールチップ）属性の切り替え
             var showQuestionsBtn = document.getElementById('showQuestionsBtn');
@@ -1063,6 +1097,9 @@ try {
                         <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
                     </svg>
                 </button>
+                <button id="researchOverviewOpen" class="research-overview-open-btn custom-tooltip" type="button" aria-haspopup="dialog" aria-controls="researchOverviewModal" data-tooltip="研究概要を閲覧・編集する">
+                    <span id="researchOverviewButtonText">研究概要</span>
+                </button>
                 <span class="title_name" id="title_name">自己調整学習支援システム</span>
                 <a href="https://drive.google.com/file/d/1Oq5g2Mw64yr0Pr0MSerG9MG24ryikY0H/view?usp=drive_link" target="_blank" rel="noopener noreferrer" class="system-manual-link custom-tooltip" data-tooltip="システム手引書を開く（別タブで開きます）">
                     <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="icon-external-link">
@@ -1180,6 +1217,30 @@ try {
                     <button onclick="closeMemoModal()" style="flex:1; padding:8px; background-color:#6c757d; color:white; border:none; border-radius:5px; font-weight:bold; cursor:pointer; font-size:13px;">❌ キャンセル</button>
                 </div>
             </div> -->
+        </div>
+        <div id="researchOverviewModal" class="research-overview-backdrop" role="dialog" aria-modal="true" aria-labelledby="researchOverviewTitle" hidden>
+            <section class="research-overview-dialog">
+                <div class="research-overview-header">
+                    <div>
+                        <h2 id="researchOverviewTitle">研究概要</h2>
+                        <p id="researchOverviewDescription">このマップで扱う研究について記入してください。内容はいつでも編集できます。</p>
+                    </div>
+                    <button id="researchOverviewClose" class="research-overview-x" type="button" aria-label="Close">×</button>
+                </div>
+                <form id="researchOverviewForm">
+                    <label for="researchOverviewGoal" id="researchOverviewGoalLabel">研究の目標</label>
+                    <textarea id="researchOverviewGoal" name="research_goal" rows="3" maxlength="20000" placeholder="研究を通して明らかにしたいこと、目指す状態"></textarea>
+                    <label for="researchOverviewBackground" id="researchOverviewBackgroundLabel">研究の背景</label>
+                    <textarea id="researchOverviewBackground" name="research_background" rows="4" maxlength="20000" placeholder="研究に取り組む理由、解決したい課題や状況"></textarea>
+                    <label for="researchOverviewContent" id="researchOverviewContentLabel">研究の内容</label>
+                    <textarea id="researchOverviewContent" name="research_content" rows="4" maxlength="20000" placeholder="対象、活動、方法など研究で行うこと"></textarea>
+                    <div class="research-overview-footer">
+                        <span id="researchOverviewStatus" role="status" aria-live="polite"></span>
+                        <button id="researchOverviewCancel" class="research-overview-secondary" type="button">閉じる</button>
+                        <button id="researchOverviewSave" class="research-overview-primary" type="submit">保存</button>
+                    </div>
+                </form>
+            </section>
         </div>
         <!-- <form name="return" method="POST">
              <div id="session">
@@ -2284,6 +2345,7 @@ try {
         <script type="text/javascript" src="js/micro.js"></script>
         <script type="text/javascript" src="js/macro.js"></script>
         <script type="text/javascript" src="js/lesson-learned-list.js"></script>
+        <script type="text/javascript" src="js/research-overview.js?v=<?=time()?>"></script>
         <script type="text/javascript" src="js/srl_sidebar.js"></script>
         <script type="text/javascript" src="js/inquiry_sidebar.js"></script>
         <script type="text/javascript" src="js/macrolevel_advice.js"></script>

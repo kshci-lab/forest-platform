@@ -392,6 +392,11 @@
 
 /* Evaluation wrapper: side-by-side cards */
 .jr-eval-wrap{ display:flex; gap:8px; flex-wrap:wrap }
+.jr-emotion-section{border:1px solid #d7e3e8;border-radius:10px;padding:12px;margin:10px 0 14px;background:#f8fbfc;min-width:0}
+.jr-emotion-section legend{font-weight:700;color:#244a63;padding:0 5px}
+.jr-emotion-option{display:inline-flex;align-items:center;gap:5px;margin:5px 8px 5px 0;padding:6px 9px;border:1px solid #dbe5ea;border-radius:18px;background:#fff;color:#334155;font-size:13px;cursor:pointer}
+.jr-emotion-option input{margin:0;accent-color:#2c7a7b}
+.jr-emotion-section .jr-textarea{display:block;width:100%;box-sizing:border-box;margin:8px 0}
 
 /* Success (green) card - left border accent */
 .jr-success-div{
@@ -1019,3 +1024,71 @@ body.jr-measuring .jr-lesson-tab-content::before {
   margin-bottom: 12px;
   padding-bottom: 4px;
 }
+
+/* AI supports for reflection and lesson writing in the period review */
+.jr-ai-hint-button,
+.jr-ai-evaluate-button {
+  margin: 7px 0;
+  padding: 7px 11px;
+  border: 1px solid #9bb7b4;
+  border-radius: 6px;
+  background: #f2f8f7;
+  color: #285c59;
+  cursor: pointer;
+  font: inherit;
+}
+.jr-ai-hint-button:hover,
+.jr-ai-evaluate-button:hover { background: #e4f1ef; }
+.jr-ai-hint-button:disabled,
+.jr-ai-evaluate-button:disabled { opacity: .6; cursor: wait; }
+.jr-ai-hint-result,
+.jr-ai-evaluation-result {
+  margin: 9px 0 14px;
+  padding: 12px;
+  border: 1px solid #d6e5e2;
+  border-radius: 8px;
+  background: #f8fbfa;
+  color: #334;
+  line-height: 1.6;
+}
+.jr-ai-hint-item,
+.jr-ai-evaluation-item,
+.jr-history-ai-item {
+  margin-top: 9px;
+  padding: 10px;
+  border-left: 3px solid #7ba9a3;
+  background: #fff;
+}
+.jr-ai-hint-item p,
+.jr-ai-evaluation-item p,
+.jr-history-ai-item p { margin: 5px 0 0; }
+.jr-ai-hint-error { color: #a33; }
+.jr-ai-evaluation-save-state {
+  margin-bottom: 8px;
+  color: #58716e;
+  font-size: .9em;
+  font-weight: 600;
+}
+.jr-ai-evaluation-summary { font-weight: 600; }
+.jr-ai-context-menu {
+  position: fixed;
+  z-index: 100000;
+  padding: 4px;
+  border: 1px solid #cbd5d2;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 3px 12px #0002;
+}
+.jr-ai-context-menu[hidden],
+.jr-ai-hint-result[hidden],
+.jr-ai-evaluation-result[hidden] { display: none !important; }
+.jr-ai-context-menu button {
+  padding: 7px 10px;
+  border: 0;
+  background: transparent;
+  color: #285c59;
+  cursor: pointer;
+  font: inherit;
+}
+.jr-ai-context-menu button:hover { background: #eef5f4; }
+.jr-history-ai-evaluation { border-color: #d6e5e2; }
