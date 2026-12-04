@@ -3685,6 +3685,10 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             console.error("フィードバック用ツールチップの要素が見つかりませんでした。");
             return;
         }
+        // Load selection state from saved reflection history on each open.
+        tooltip.dataset.usedHintSuggestions = '[]';
+        tooltip.dataset.usedSuggestionsChanged = '';
+        tooltip.querySelector('.reflection-used-hints-record')?.remove();
 
         window.translateFeedbackTextareas = async (tooltipEl) => {
             const isEn = (document.getElementById('language-toggle') && document.getElementById('language-toggle').checked);
@@ -3729,10 +3733,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             ja: {
                 headerTitle: '振り返り',
                 historyBtn: '過去の記録を見る',
-                emotionQuestion: '今回の活動を振り返って、どのような気持ちでしたか？（複数選択可）',
-                emotionOtherPlaceholder: 'その他の気持ちを入力してください',
-                emotionContext: 'そう感じたのは、どのような場面でしたか？（任意）',
-                emotionContextPlaceholder: '場面を任意で記入してください',
+                emotionQuestion: '今回の活動を終えて、感じたことを書いてください。',
+                emotionPlaceholder: '今回の活動を通して感じたことを、自由に記述してください。',
                 evaluateBtn: 'AIで振り返りを評価する',
                 evaluating: '評価しています…',
                 evalError: '評価を取得できませんでした。入力内容を確認して再度お試しください。',
@@ -3764,10 +3766,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             en: {
                 headerTitle: 'Reflection',
                 historyBtn: 'View past records',
-                emotionQuestion: 'How did you feel about this activity? (Select all that apply)',
-                emotionOtherPlaceholder: 'Describe the other feeling',
-                emotionContext: 'What situation made you feel this way? (Optional)',
-                emotionContextPlaceholder: 'Optionally describe the situation',
+                emotionQuestion: 'After completing this activity, write how you felt.',
+                emotionPlaceholder: 'Freely describe what you felt during this activity.',
                 evaluateBtn: 'Evaluate reflection with AI',
                 evaluating: 'Evaluating…',
                 evalError: 'Could not get the evaluation. Please check the input and try again.',
@@ -3816,12 +3816,10 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             if (historyBtn) historyBtn.textContent = t('historyBtn');
             const emotionLegend = root.querySelector('.reflection-emotion-fieldset legend');
             if (emotionLegend) emotionLegend.textContent = t('emotionQuestion');
-            const emotionOther = root.querySelector('#reflectionEmotionOther');
-            if (emotionOther) emotionOther.placeholder = t('emotionOtherPlaceholder');
-            const emotionContextLabel = root.querySelector('label[for="reflectionEmotionContext"]');
-            if (emotionContextLabel) emotionContextLabel.textContent = t('emotionContext');
-            const emotionContext = root.querySelector('#reflectionEmotionContext');
-            if (emotionContext) emotionContext.placeholder = t('emotionContextPlaceholder');
+            const emotionText = root.querySelector('#reflectionEmotionText');
+            if (emotionText) emotionText.placeholder = t('emotionPlaceholder');
+            if (typeof root._renderProgressiveReflectionStep === 'function') root._renderProgressiveReflectionStep();
+            if (typeof root._refreshEmotionVoiceButton === 'function') root._refreshEmotionVoiceButton();
             const evaluateBtn = root.querySelector('#btnEvaluateReflection');
             if (evaluateBtn && !evaluateBtn.disabled) evaluateBtn.textContent = t('evaluateBtn');
 
@@ -3844,14 +3842,20 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             const completionReasonBad = root.querySelector('#completionReasonBad');
             if (completionReasonBad) completionReasonBad.placeholder = t('failureReasonPlaceholder');
 
-            const lessonFocus = root.querySelector('#challengesAndLearnings');
-            if (lessonFocus) lessonFocus.placeholder = t('lessonFocusPlaceholder');
-            const lessonWhen = root.querySelector('#whenApplicable');
-            if (lessonWhen) lessonWhen.placeholder = t('lessonWhenPlaceholder');
-
-            const lessonLabels = root.querySelectorAll('.lesson-tab-content label.feedback-micro-label');
-            lessonLabels.forEach((label, idx) => {
-                label.textContent = (idx % 2 === 0) ? t('lessonFocusLabel') : t('lessonWhenLabel');
+            root.querySelectorAll('.lesson-focus, #challengesAndLearnings').forEach((field) => {
+                field.placeholder = t('lessonFocusPlaceholder');
+                const label = field.parentElement && field.parentElement.querySelector('label.feedback-micro-label');
+                if (label) label.textContent = t('lessonFocusLabel');
+            });
+            root.querySelectorAll('.lesson-why, #whyImportant').forEach((field) => {
+                field.placeholder = t('lessonWhyPlaceholder');
+                const label = field.parentElement && field.parentElement.querySelector('label.feedback-micro-label');
+                if (label) label.textContent = t('lessonWhyLabel');
+            });
+            root.querySelectorAll('.lesson-when, #whenApplicable').forEach((field) => {
+                field.placeholder = t('lessonWhenPlaceholder');
+                const label = field.parentElement && field.parentElement.querySelector('label.feedback-micro-label');
+                if (label) label.textContent = t('lessonWhenLabel');
             });
 
             const cancelBtn = root.querySelector('#btnCancelFeedback');
@@ -3940,17 +3944,16 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         <div class="feedback-layout">
         <div class="feedback-main">
         <form id="formFeedbackInput">
-            <fieldset class="reflection-emotion-fieldset">
+            <fieldset class="reflection-emotion-fieldset reflection-step" data-reflection-step="emotion">
                 <legend>${t('emotionQuestion')}</legend>
-                <div class="reflection-emotion-options">
-                    ${[['安心した','Relieved'],['自信があった','Confident'],['楽しかった','Enjoyed it'],['手応えがあった','Felt accomplished'],['戸惑った','Confused'],['不安だった','Anxious'],['悔しかった','Frustrated'],['焦った','Rushed'],['特にない','None in particular'],['その他','Other']].map(([ja,en]) => `<label class="reflection-emotion-option"><input type="checkbox" name="reflection_emotion" value="${ja}"><span>${getCurrentLang()==='ja'?ja:en}</span></label>`).join('')}
+                <textarea id="reflectionEmotionText" class="feedback-textarea" rows="2" placeholder="${t('emotionPlaceholder')}"></textarea>
+                <div class="emotion-voice-controls">
+                    <button type="button" id="reflectionEmotionVoiceButton" class="emotion-voice-button">🎙️ 音声入力</button>
+                    <span id="reflectionEmotionVoiceStatus" class="emotion-voice-status" aria-live="polite"></span>
                 </div>
-                <textarea id="reflectionEmotionOther" class="feedback-textarea" rows="1" placeholder="${t('emotionOtherPlaceholder')}" hidden></textarea>
-                <label for="reflectionEmotionContext" class="feedback-micro-label">${t('emotionContext')}</label>
-                <textarea id="reflectionEmotionContext" class="feedback-textarea" rows="1" placeholder="${t('emotionContextPlaceholder')}"></textarea>
             </fieldset>
             <div class="feedback-cards">
-                <div class="feedback-card feedback-card--success">
+                <div class="feedback-card feedback-card--success reflection-step" data-reflection-step="went-well">
                     <div class="feedback-card-title"><span class="feedback-card-icon">😊</span><span class="feedback-micro-label">${t('successQuestion')}</span></div>
                     <textarea id="successPoints" name="successPoints" rows="3" class="feedback-textarea" placeholder="${t('successPlaceholder')}"></textarea>
                     <button type="button" class="reflection-hint-trigger" data-hint-field="went_well">💡 考えるヒント</button>
@@ -3958,7 +3961,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     <label for="completionReasonGood" class="feedback-micro-label">${t('successReasonLabel')}</label>
                     <textarea id="completionReasonGood" name="completionReasonGood" rows="2" class="feedback-textarea" placeholder="${t('successReasonPlaceholder')}"></textarea>
                 </div>
-                <div class="feedback-card feedback-card--failure">
+                <div class="feedback-card feedback-card--failure reflection-step" data-reflection-step="did-not-go-well">
                     <div class="feedback-card-title"><span class="feedback-card-icon">😔</span><span class="feedback-micro-label">${t('failureQuestion')}</span></div>
                     <textarea id="failurePoints" name="failurePoints" rows="3" class="feedback-textarea" placeholder="${t('failurePlaceholder')}"></textarea>
                     <button type="button" class="reflection-hint-trigger" data-hint-field="did_not_go_well">💡 考えるヒント</button>
@@ -3982,14 +3985,26 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 </div>
                 <div id="lessonTabContentContainer" class="lesson-tab-content-container">
                     <div class="lesson-tab-content lesson-tab-content-active" data-lesson-index="0">
-                        <label class="feedback-micro-label">${t('lessonFocusLabel')}</label>
-                        <textarea id="challengesAndLearnings" name="challengesAndLearnings" rows="2" class="feedback-textarea" placeholder="${t('lessonFocusPlaceholder')}"></textarea>
-                        <label class="feedback-micro-label">${t('lessonWhyLabel')}</label>
-                        <textarea id="whyImportant" name="whyImportant" rows="2" class="feedback-textarea" placeholder="${t('lessonWhyPlaceholder')}"></textarea>
-                        <label class="feedback-micro-label">${t('lessonWhenLabel')}</label>
-                        <textarea id="whenApplicable" name="whenApplicable" rows="1" class="feedback-textarea" placeholder="${t('lessonWhenPlaceholder')}"></textarea>
+                        <div class="reflection-step lesson-reflection-step" data-reflection-step="lesson">
+                            <label class="feedback-micro-label">${t('lessonFocusLabel')}</label>
+                            <textarea id="challengesAndLearnings" name="challengesAndLearnings" rows="2" class="feedback-textarea lesson-focus" placeholder="${t('lessonFocusPlaceholder')}"></textarea>
+                        </div>
+                        <div class="reflection-step lesson-reflection-step" data-reflection-step="why-lesson">
+                            <label class="feedback-micro-label">${t('lessonWhyLabel')}</label>
+                            <textarea id="whyImportant" name="whyImportant" rows="2" class="feedback-textarea lesson-why" placeholder="${t('lessonWhyPlaceholder')}"></textarea>
+                        </div>
+                        <div class="reflection-step lesson-reflection-step" data-reflection-step="apply-lesson">
+                            <label class="feedback-micro-label">${t('lessonWhenLabel')}</label>
+                            <textarea id="whenApplicable" name="whenApplicable" rows="1" class="feedback-textarea lesson-when" placeholder="${t('lessonWhenPlaceholder')}"></textarea>
+                        </div>
                     </div>
                 </div>
+            </div>
+
+            <div id="reflectionStepControls" class="reflection-step-controls" hidden>
+                <div id="reflectionStepProgress" class="reflection-step-progress" aria-live="polite"></div>
+                <button type="button" id="btnReflectionStepBack" class="reflection-step-back">戻る</button>
+                <button type="button" id="btnReflectionStepNext" class="reflection-step-next">次へ</button>
             </div>
 
             <button type="button" id="btnEvaluateReflection" class="btn-evaluate-reflection">${t('evaluateBtn')}</button>
@@ -4013,6 +4028,92 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
     </div>
 
     `;
+
+        // Apply the first stage as soon as the completion form is created.
+        // This prevents the post-completion dialog from briefly/finally
+        // falling back to the legacy all-fields layout if later setup code
+        // returns early or a stylesheet overrides the native hidden behavior.
+        const initialReflectionStages = Array.from(tooltip.querySelectorAll('[data-reflection-step]'));
+        initialReflectionStages.forEach((step, index) => {
+            step.hidden = index !== 0;
+            step.style.display = index === 0 ? '' : 'none';
+        });
+        const initialStepControls = tooltip.querySelector('#reflectionStepControls');
+        if (initialStepControls) {
+            initialStepControls.hidden = false;
+            initialStepControls.style.display = 'grid';
+        }
+        const initialStepProgress = tooltip.querySelector('#reflectionStepProgress');
+        if (initialStepProgress) initialStepProgress.textContent = getCurrentLang() === 'ja' ? 'ステップ 1 / 6' : 'Step 1 of 6';
+        const initialStepBack = tooltip.querySelector('#btnReflectionStepBack');
+        if (initialStepBack) initialStepBack.disabled = true;
+        const initialStepNext = tooltip.querySelector('#btnReflectionStepNext');
+        if (initialStepNext) initialStepNext.textContent = getCurrentLang() === 'ja' ? '次へ' : 'Next';
+        const initialEvaluateButton = tooltip.querySelector('#btnEvaluateReflection');
+        const initialFooter = tooltip.querySelector('.reflection-footer-status');
+        const initialLessonHeader = tooltip.querySelector('.lesson-panel-header');
+        const initialAddLessonButton = tooltip.querySelector('#btnAddLessonTab');
+        if (initialEvaluateButton) initialEvaluateButton.hidden = true;
+        if (initialFooter) initialFooter.hidden = true;
+        if (initialLessonHeader) initialLessonHeader.hidden = true;
+        if (initialAddLessonButton) initialAddLessonButton.hidden = true;
+
+        // Bind the step controls at creation time so they remain usable even
+        // if a later optional setup (history, translations, hints) fails.
+        if (initialStepControls && initialStepNext && initialStepBack && initialStepControls.dataset.bound !== '1') {
+            initialStepControls.dataset.bound = '1';
+            const firstLessonStep = tooltip.querySelector('.lesson-tab-content-active') || tooltip.querySelector('.lesson-tab-content');
+            const completionSteps = [
+                tooltip.querySelector('[data-reflection-step="emotion"]'),
+                tooltip.querySelector('[data-reflection-step="went-well"]'),
+                tooltip.querySelector('[data-reflection-step="did-not-go-well"]'),
+                firstLessonStep && firstLessonStep.querySelector('[data-reflection-step="lesson"]'),
+                firstLessonStep && firstLessonStep.querySelector('[data-reflection-step="why-lesson"]'),
+                firstLessonStep && firstLessonStep.querySelector('[data-reflection-step="apply-lesson"]')
+            ].filter(Boolean);
+            let activeCompletionStep = 0;
+            const showAllCompletionFields = () => {
+                completionSteps.forEach((step) => { step.hidden = false; step.style.display = ''; });
+                initialStepControls.hidden = true;
+                if (initialLessonHeader) initialLessonHeader.hidden = false;
+                if (initialAddLessonButton) initialAddLessonButton.hidden = false;
+                if (initialEvaluateButton) initialEvaluateButton.hidden = false;
+                if (initialFooter) initialFooter.hidden = false;
+                tooltip.classList.add('reflection-review-all');
+            };
+            const renderCompletionStep = () => {
+                completionSteps.forEach((step, index) => {
+                    const active = index === activeCompletionStep;
+                    step.hidden = !active;
+                    step.style.display = active ? '' : 'none';
+                });
+                initialStepControls.hidden = false;
+                initialStepControls.style.display = 'grid';
+                initialStepBack.disabled = activeCompletionStep === 0;
+                initialStepNext.disabled = false;
+                const isJapanese = getCurrentLang() === 'ja';
+                const progress = tooltip.querySelector('#reflectionStepProgress');
+                if (progress) progress.textContent = isJapanese
+                    ? `ステップ ${activeCompletionStep + 1} / ${completionSteps.length}`
+                    : `Step ${activeCompletionStep + 1} of ${completionSteps.length}`;
+                initialStepBack.textContent = isJapanese ? '戻る' : 'Back';
+                initialStepNext.textContent = activeCompletionStep === completionSteps.length - 1
+                    ? (isJapanese ? '記入を完了して全体を確認' : 'Finish and review all')
+                    : (isJapanese ? '次へ' : 'Next');
+            };
+            tooltip._renderProgressiveReflectionStep = renderCompletionStep;
+            initialStepNext.addEventListener('click', () => {
+                if (activeCompletionStep < completionSteps.length - 1) activeCompletionStep += 1;
+                else { showAllCompletionFields(); return; }
+                renderCompletionStep();
+            });
+            initialStepBack.addEventListener('click', () => {
+                activeCompletionStep = Math.max(0, activeCompletionStep - 1);
+                renderCompletionStep();
+            });
+            renderCompletionStep();
+        }
+        this.setupEmotionVoiceInput(tooltip);
     
         tooltip.classList.remove('feedback-drawer-open');
         const historyBtn = document.getElementById('btnReflectionHistory');
@@ -4031,8 +4132,52 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         this.setupReflectionHistoryButton();
         this.setupReflectionThinkingHints();
         const evaluationResult = tooltip.querySelector('#reflectionEvaluationResult');
+        const evaluationFieldForLabel = (label) => {
+            const text = String(label || '').replace(/\s/g, '');
+            if (/感情|気持ち|感覚|emotion|feeling/i.test(text)) return 'emotion';
+            if (/(うまくいかなかった|失敗|課題).*(理由|原因)|(?:didnotgowell|failure|challenge).*(reason|cause)|why.*(didnot|notgowell|fail)/i.test(text)) return 'failure-reason';
+            if (/(うまくいった|成功).*(理由|原因)|理由.*(うまくいった|成功)|(?:wentwell|success).*(reason|cause)|(reason|cause).*?(?:wentwell|success)|why.*(wentwell|gowell|success)/i.test(text)) return 'success-reason';
+            if (/うまくいかなかった|失敗|課題|didnotgowell|whatdidnotgowell|failure|challenge/i.test(text)) return 'failure';
+            if (/うまくいった|成功|うまくいった|wentwell|whatwentwell|success/i.test(text)) return 'success';
+            if (/大切|重要|important|matters/i.test(text)) return 'lesson-why';
+            if (/活用|活か|活せ|場面|いつ|次に|apply|when|situation|opportunity|next/i.test(text)) return 'lesson-when';
+            if (/今後|意識|教訓|future|keepinmind|what.*keepinmind|lesson/i.test(text)) return 'lesson-focus';
+            return '';
+        };
+        const evaluationAnchorFor = (label, item = {}) => {
+            const fieldMap = {
+                emotion: 'emotion', went_well: 'success', went_well_reason: 'success-reason',
+                did_not_go_well: 'failure', did_not_go_well_reason: 'failure-reason',
+                lesson_focus: 'lesson-focus', lesson_why: 'lesson-why', lesson_opportunity: 'lesson-when'
+            };
+            const labelCodeMap = { emotion: 'emotion', went_well: 'success', went_well_reason: 'success-reason', did_not_go_well: 'failure', did_not_go_well_reason: 'failure-reason', lesson_focus: 'lesson-focus', lesson_why: 'lesson-why', lesson_opportunity: 'lesson-when' };
+            const labelText = String(label || '').trim().toLowerCase();
+            const labelField = labelCodeMap[labelText] || evaluationFieldForLabel(label);
+            const genericLessonLabel = /^(?:教訓\s*#?\s*\d*|lesson(?:\s*#?\s*\d*)?)$/i.test(String(label || '').trim());
+            const field = (labelField && !genericLessonLabel) ? labelField : (fieldMap[item.field] || labelField);
+            const lessonMatch = String(label || '').match(/(?:教訓|lesson)\s*#?\s*(\d+)/i);
+            const lessonContents = Array.from(tooltip.querySelectorAll('.lesson-tab-content'));
+            const lessonIndex = lessonMatch
+                ? Math.max(0, Number(lessonMatch[1]) - 1)
+                : (Number.isInteger(Number(item.lesson_index)) && item.field && item.field.indexOf('lesson_') === 0 ? Number(item.lesson_index) : 0);
+            const lesson = lessonContents[lessonIndex] || lessonContents[0];
+            const selectors = {
+                emotion: '#reflectionEmotionText', success: '#successPoints', 'success-reason': '#completionReasonGood',
+                failure: '#failurePoints', 'failure-reason': '#completionReasonBad', 'lesson-focus': '.lesson-focus, #challengesAndLearnings',
+                'lesson-why': '.lesson-why, #whyImportant', 'lesson-when': '.lesson-when, #whenApplicable'
+            };
+            return field ? (field.startsWith('lesson-') ? lesson && lesson.querySelector(selectors[field]) : tooltip.querySelector(selectors[field])) : null;
+        };
+        const evaluationStatusClass = (status) => {
+            const value = String(status || '');
+            if (value.includes('一部確認')) return 'status-partial';
+            if (value.includes('確認できる')) return 'status-confirmed';
+            if (value.includes('確認できない') || value.includes('読み取れない')) return 'status-unconfirmed';
+            return 'status-unrated';
+        };
         const renderEvaluationResult = (result, isSaved = false) => {
             if (!evaluationResult || !result) return;
+            tooltip.querySelectorAll('.reflection-evaluation-bubble').forEach((bubble) => bubble.remove());
             evaluationResult.replaceChildren();
             evaluationResult.hidden = false;
             const savedState = document.createElement('div');
@@ -4047,16 +4192,70 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             const summary = document.createElement('p');
             summary.textContent = result.summary || '';
             evaluationResult.appendChild(summary);
-            (result.items || []).forEach((item) => {
+            const appendItem = (container, item, className = 'reflection-evaluation-item') => {
                 const card = document.createElement('article');
-                card.className = 'reflection-evaluation-item';
+                card.className = className;
                 const title = document.createElement('h4');
-                title.textContent = `${item.item || ''} — ${item.status || ''}`;
+                title.appendChild(document.createTextNode(item.item || ''));
+                if (item.status) {
+                    title.appendChild(document.createTextNode(' '));
+                    const status = document.createElement('span');
+                    status.className = 'reflection-evaluation-status ' + evaluationStatusClass(item.status);
+                    status.textContent = item.status;
+                    const statusColors = {
+                        'status-confirmed': '#16803c',
+                        'status-partial': '#c56a08',
+                        'status-unconfirmed': '#c62828',
+                        'status-unrated': '#58616b'
+                    };
+                    const statusType = evaluationStatusClass(item.status);
+                    status.style.setProperty('color', statusColors[statusType], 'important');
+                    status.style.setProperty('font-weight', '700', 'important');
+                    title.appendChild(status);
+                }
                 card.appendChild(title);
                 if (item.assessment) { const line = document.createElement('p'); line.textContent = item.assessment; card.appendChild(line); }
                 if (item.evidence) { const line = document.createElement('p'); line.className = 'reflection-evaluation-evidence'; line.textContent = `${t('evalEvidence')}: ${item.evidence}`; card.appendChild(line); }
                 if (item.suggestion) { const line = document.createElement('p'); line.className = 'reflection-evaluation-suggestion'; line.textContent = `${t('evalSuggestion')}: ${item.suggestion}`; card.appendChild(line); }
-                evaluationResult.appendChild(card);
+                container.appendChild(card);
+            };
+            (result.items || []).forEach((item) => {
+                const anchor = evaluationAnchorFor(item.item, item);
+                if (anchor) {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'reflection-evaluation-bubble';
+                    bubble.setAttribute('role', 'note');
+                    bubble.style.setProperty('position', 'relative', 'important');
+                    bubble.style.setProperty('display', 'block', 'important');
+                    bubble.style.setProperty('box-sizing', 'border-box', 'important');
+                    bubble.style.setProperty('width', '100%', 'important');
+                    bubble.style.setProperty('margin', '12px 0 16px', 'important');
+                    bubble.style.setProperty('padding', '12px 14px', 'important');
+                    bubble.style.setProperty('border', '1px solid #9fc5bf', 'important');
+                    bubble.style.setProperty('border-radius', '10px', 'important');
+                    bubble.style.setProperty('background-color', '#f0f8f6', 'important');
+                    bubble.style.setProperty('box-shadow', '0 3px 10px rgba(34, 76, 72, .12)', 'important');
+                    bubble.style.setProperty('color', '#243746', 'important');
+                    const tail = document.createElement('span');
+                    tail.className = 'reflection-evaluation-bubble-tail';
+                    tail.setAttribute('aria-hidden', 'true');
+                    tail.style.setProperty('position', 'absolute', 'important');
+                    tail.style.setProperty('top', '-7px', 'important');
+                    tail.style.setProperty('left', '22px', 'important');
+                    tail.style.setProperty('width', '12px', 'important');
+                    tail.style.setProperty('height', '12px', 'important');
+                    tail.style.setProperty('transform', 'rotate(45deg)', 'important');
+                    tail.style.setProperty('border-top', '1px solid #9fc5bf', 'important');
+                    tail.style.setProperty('border-left', '1px solid #9fc5bf', 'important');
+                    tail.style.setProperty('background-color', '#f0f8f6', 'important');
+                    bubble.appendChild(tail);
+                    appendItem(bubble, item);
+                    const lessonContent = anchor.closest('.lesson-tab-content');
+                    if (lessonContent) lessonContent.style.display = 'block';
+                    anchor.insertAdjacentElement('afterend', bubble);
+                } else {
+                    appendItem(evaluationResult, item);
+                }
             });
             if (result.coherence) {
                 const card = document.createElement('article');
@@ -4108,28 +4307,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
 
         // 保存ボタンのイベントリスナーを設定
         this.setupTooltipAutoSave(tooltip, mode);
+        this.setupEmotionVoiceInput(tooltip);
         this.setupTooltipDrag(tooltip);
-
-        const emotionOther = tooltip.querySelector('#reflectionEmotionOther');
-        tooltip.querySelectorAll('input[name="reflection_emotion"]').forEach((input) => {
-            input.addEventListener('change', () => {
-                const none = tooltip.querySelector('input[name="reflection_emotion"][value="特にない"]');
-                if (input.value === '特にない' && input.checked) {
-                    tooltip.querySelectorAll('input[name="reflection_emotion"]').forEach((item) => { if (item !== input) item.checked = false; });
-                } else if (input.checked && none) {
-                    none.checked = false;
-                }
-                const otherSelected = Array.from(tooltip.querySelectorAll('input[name="reflection_emotion"]:checked')).some((item) => item.value === 'その他');
-                tooltip.querySelectorAll('input[name="reflection_emotion"]').forEach((item) => {
-                    const option = item.closest('.reflection-emotion-option');
-                    if (option) option.classList.toggle('is-selected', item.checked);
-                });
-                if (emotionOther) {
-                    emotionOther.hidden = !otherSelected;
-                    if (!otherSelected) emotionOther.value = '';
-                }
-            });
-        });
 
         const evaluateButton = tooltip.querySelector('#btnEvaluateReflection');
         if (evaluateButton && evaluationResult) {
@@ -4140,9 +4319,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     opportunity: (content.querySelector('.lesson-when') || content.querySelector('#whenApplicable') || {}).value || ''
                 }));
                 const requestData = {
-                    emotions: Array.from(tooltip.querySelectorAll('input[name="reflection_emotion"]:checked')).map((input) => input.value),
-                    emotion_other: (tooltip.querySelector('#reflectionEmotionOther') || {}).value || '',
-                    emotion_context: (tooltip.querySelector('#reflectionEmotionContext') || {}).value || '',
+                    emotion_text: (tooltip.querySelector('#reflectionEmotionText') || {}).value || '',
                     went_well: (tooltip.querySelector('#successPoints') || {}).value || '',
                     went_well_reason: (tooltip.querySelector('#completionReasonGood') || {}).value || '',
                     did_not_go_well: (tooltip.querySelector('#failurePoints') || {}).value || '',
@@ -4158,6 +4335,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 evaluateButton.textContent = t('evaluating');
                 evaluationResult.hidden = false;
                 evaluationResult.textContent = t('evaluating');
+                tooltip.querySelectorAll('.reflection-evaluation-bubble').forEach((bubble) => bubble.remove());
                 try {
                     const response = await fetch('php/ai_reflection_evaluation.php', {
                         method: 'POST',
@@ -4290,10 +4468,13 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     content.style.display = 'none';
                     if (dbId) content.dataset.objectLeId = dbId;
 
+                    const focusStep = document.createElement('div');
+                    focusStep.className = 'reflection-step lesson-reflection-step';
+                    focusStep.dataset.reflectionStep = 'lesson';
                     const labelFocus = document.createElement('label');
                     labelFocus.textContent = t('lessonFocusLabel');
                     labelFocus.className = 'feedback-micro-label';
-                    content.appendChild(labelFocus);
+                    focusStep.appendChild(labelFocus);
 
                     const taFocus = document.createElement('textarea');
                     taFocus.className = 'lesson-focus';
@@ -4301,12 +4482,16 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     taFocus.placeholder = t('lessonFocusPlaceholder');
                     taFocus.classList.add('feedback-textarea');
                     if (focusVal) taFocus.value = focusVal;
-                    content.appendChild(taFocus);
+                    focusStep.appendChild(taFocus);
+                    content.appendChild(focusStep);
 
+                    const whyStep = document.createElement('div');
+                    whyStep.className = 'reflection-step lesson-reflection-step';
+                    whyStep.dataset.reflectionStep = 'why-lesson';
                     const labelWhy = document.createElement('label');
                     labelWhy.textContent = t('lessonWhyLabel');
                     labelWhy.className = 'feedback-micro-label';
-                    content.appendChild(labelWhy);
+                    whyStep.appendChild(labelWhy);
 
                     const taWhy = document.createElement('textarea');
                     taWhy.className = 'lesson-why';
@@ -4314,12 +4499,16 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     taWhy.placeholder = t('lessonWhyPlaceholder');
                     taWhy.classList.add('feedback-textarea');
                     if (whyVal) taWhy.value = whyVal;
-                    content.appendChild(taWhy);
+                    whyStep.appendChild(taWhy);
+                    content.appendChild(whyStep);
 
+                    const whenStep = document.createElement('div');
+                    whenStep.className = 'reflection-step lesson-reflection-step';
+                    whenStep.dataset.reflectionStep = 'apply-lesson';
                     const labelWhen = document.createElement('label');
                     labelWhen.textContent = t('lessonWhenLabel');
                     labelWhen.className = 'feedback-micro-label';
-                    content.appendChild(labelWhen);
+                    whenStep.appendChild(labelWhen);
 
                     const taWhen = document.createElement('textarea');
                     taWhen.className = 'lesson-when';
@@ -4327,7 +4516,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                     taWhen.placeholder = t('lessonWhenPlaceholder');
                     taWhen.classList.add('feedback-textarea');
                     if (whenVal) taWhen.value = whenVal;
-                    content.appendChild(taWhen);
+                    whenStep.appendChild(taWhen);
+                    content.appendChild(whenStep);
 
                     applyAutoGrow(taFocus);
                     applyAutoGrow(taWhy);
@@ -4391,6 +4581,89 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 addLessonTabBtn.addEventListener('mouseleave', () => { addLessonTabBtn.style.color = '#7a7166'; });
             }
         } catch (e) { console.warn('lesson tab setup error', e); }
+
+        // New reflections are introduced one Gibbs step at a time. The existing
+        // all-fields layout is revealed for a final review before completion.
+        const setupProgressiveReflection = () => {
+            // The post-completion screen and reflection-tag screen both use
+            // this tooltip. Keep them on the same staged flow so the method
+            // map cannot fall back to the legacy all-fields form.
+            const controls = tooltip.querySelector('#reflectionStepControls');
+            if (controls && controls.dataset.bound === '1') return;
+            const progress = tooltip.querySelector('#reflectionStepProgress');
+            const backButton = tooltip.querySelector('#btnReflectionStepBack');
+            const nextButton = tooltip.querySelector('#btnReflectionStepNext');
+            const firstLesson = tooltip.querySelector('.lesson-tab-content-active') || tooltip.querySelector('.lesson-tab-content');
+            const steps = [
+                tooltip.querySelector('[data-reflection-step="emotion"]'),
+                tooltip.querySelector('[data-reflection-step="went-well"]'),
+                tooltip.querySelector('[data-reflection-step="did-not-go-well"]'),
+                firstLesson && firstLesson.querySelector('[data-reflection-step="lesson"]'),
+                firstLesson && firstLesson.querySelector('[data-reflection-step="why-lesson"]'),
+                firstLesson && firstLesson.querySelector('[data-reflection-step="apply-lesson"]')
+            ].filter(Boolean);
+            if (!controls || !nextButton || steps.length === 0) return;
+
+            let activeStep = 0;
+            let reviewingAll = false;
+            const evaluateButton = tooltip.querySelector('#btnEvaluateReflection');
+            const footer = tooltip.querySelector('.reflection-footer-status');
+            const lessonHeader = tooltip.querySelector('.lesson-panel-header');
+            const addLessonButton = tooltip.querySelector('#btnAddLessonTab');
+
+            const showReview = () => {
+                reviewingAll = true;
+                steps.forEach((step) => { step.hidden = false; step.style.display = ''; });
+                controls.hidden = true;
+                if (lessonHeader) lessonHeader.hidden = false;
+                if (addLessonButton) addLessonButton.hidden = false;
+                if (evaluateButton) evaluateButton.hidden = false;
+                if (footer) footer.hidden = false;
+                tooltip.classList.add('reflection-review-all');
+            };
+            const renderStep = () => {
+                if (reviewingAll) return;
+                steps.forEach((step, index) => {
+                    const isActive = index === activeStep;
+                    step.hidden = !isActive;
+                    step.style.display = isActive ? '' : 'none';
+                });
+                controls.hidden = false;
+                controls.style.display = 'grid';
+                if (lessonHeader) lessonHeader.hidden = true;
+                if (addLessonButton) addLessonButton.hidden = true;
+                if (evaluateButton) evaluateButton.hidden = true;
+                if (footer) footer.hidden = true;
+                progress.textContent = (getCurrentLang() === 'ja' ? 'ステップ ' : 'Step ') + (activeStep + 1) + (getCurrentLang() === 'ja' ? ' / ' : ' of ') + steps.length;
+                backButton.textContent = getCurrentLang() === 'ja' ? '戻る' : 'Back';
+                backButton.disabled = activeStep === 0;
+                nextButton.textContent = activeStep === steps.length - 1
+                    ? (getCurrentLang() === 'ja' ? '記入を完了して全体を確認' : 'Finish and review all')
+                    : (getCurrentLang() === 'ja' ? '次へ' : 'Next');
+            };
+            tooltip._renderProgressiveReflectionStep = renderStep;
+
+            controls.hidden = false;
+            if (lessonHeader) lessonHeader.hidden = true;
+            if (addLessonButton) addLessonButton.hidden = true;
+            if (evaluateButton) evaluateButton.hidden = true;
+            if (footer) footer.hidden = true;
+            nextButton.addEventListener('click', () => {
+                if (activeStep < steps.length - 1) {
+                    activeStep += 1;
+                    renderStep();
+                } else {
+                    showReview();
+                }
+            });
+            backButton.addEventListener('click', () => {
+                if (reviewingAll) return;
+                activeStep = Math.max(0, activeStep - 1);
+                renderStep();
+            });
+            renderStep();
+        };
+        setupProgressiveReflection();
         
         // 既存の内省タグがあれば、reflectionData から値を抽出して textarea に流し込む
         try {
@@ -4588,6 +4861,76 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         menu.appendChild(menuButton);
         tooltip.appendChild(menu);
         tooltip._reflectionHintMenu = menu;
+        const getHintLang = () => {
+            if (window.currentLang === 'ja' || window.currentLang === 'en') return window.currentLang;
+            return document.getElementById('language-toggle')?.checked ? 'en' : 'ja';
+        };
+
+        const readUsedSuggestions = () => {
+            try {
+                const value = JSON.parse(tooltip.dataset.usedHintSuggestions || '[]');
+                return Array.isArray(value) ? value : [];
+            } catch (e) { return []; }
+        };
+        const suggestionKey = (item) => [item.field, item.title, item.question].map((value) => String(value || '').trim()).join('|');
+        const formatSuggestionDraft = (item) => [
+            getHintLang() === 'ja' ? `【考える視点】${item.title || '考える視点'}` : `Perspective: ${item.title || 'Perspective'}`,
+            getHintLang() === 'ja' ? `考える問い：${item.question || ''}` : `Question: ${item.question || ''}`,
+            getHintLang() === 'ja' ? `この視点が役立つ理由：${item.reason || ''}` : `Why this may help: ${item.reason || ''}`
+        ].join('\n');
+        const renderSavedUsedSuggestions = (suggestions) => {
+            let summary = tooltip.querySelector('.reflection-used-hints-record');
+            if (!Array.isArray(suggestions) || !suggestions.length) {
+                if (summary) summary.remove();
+                return;
+            }
+            if (!summary) {
+                summary = document.createElement('section');
+                summary.className = 'reflection-used-hints-record';
+                const evaluate = tooltip.querySelector('#btnEvaluateReflection');
+                if (evaluate) evaluate.insertAdjacentElement('beforebegin', summary);
+                else tooltip.querySelector('#reflectionEvaluationResult')?.insertAdjacentElement('beforebegin', summary);
+            }
+            summary.replaceChildren();
+            const heading = document.createElement('strong');
+            heading.textContent = getHintLang() === 'ja' ? '保存対象：採用した考えるヒント' : 'Saved: selected thinking hints';
+            summary.appendChild(heading);
+            const list = document.createElement('ul');
+            suggestions.forEach((item) => {
+                const entry = document.createElement('li');
+                const fieldLabel = getHintLang() === 'ja'
+                    ? (item.field === 'went_well' ? 'うまくいった点' : item.field === 'did_not_go_well' ? 'うまくいかなかった点' : '教訓')
+                    : (item.field === 'went_well' ? 'What went well' : item.field === 'did_not_go_well' ? 'What did not go well' : 'Lesson');
+                entry.textContent = `${fieldLabel} — ${item.title || (getHintLang() === 'ja' ? '考える視点' : 'Perspective')}: ${item.question || ''}${item.reason ? ` (${item.reason})` : ''}`;
+                list.appendChild(entry);
+            });
+            summary.appendChild(list);
+        };
+        tooltip._renderUsedHintSummary = renderSavedUsedSuggestions;
+        const collectVisibleSelected = (resultEl) => Array.from(resultEl.querySelectorAll('.reflection-hint-item')).filter((card) => {
+            const checkbox = card.querySelector('.reflection-hint-checkbox');
+            return checkbox && checkbox.checked;
+        });
+        const appendSelectedDraft = (resultEl, textarea, field) => {
+            const selectedCards = collectVisibleSelected(resultEl);
+            const blocks = selectedCards.map((card) => formatSuggestionDraft({
+                title: card.dataset.suggestionTitle,
+                question: card.dataset.suggestionQuestion,
+                reason: card.dataset.suggestionReason
+            })).filter((value) => value.trim());
+            if (!blocks.length) return;
+            const original = textarea.value;
+            const additions = blocks.filter((block) => !original.includes(block));
+            if (!additions.length) {
+                const status = resultEl.querySelector('.reflection-hint-import-status');
+                if (status) status.textContent = getHintLang() === 'ja' ? '選択した提案はすでに入力欄にあります。' : 'Selected suggestions are already in the field.';
+                return;
+            }
+            textarea.value = original + (original.trim() ? '\n\n' : '') + additions.join('\n\n');
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            const status = resultEl.querySelector('.reflection-hint-import-status');
+            if (status) status.textContent = getHintLang() === 'ja' ? '選択した提案を入力欄に追加しました。必要に応じて編集してください。' : 'Suggestions added. Edit them as needed.';
+        };
 
         const askForHint = async (field) => {
             const textarea = tooltip.querySelector(field === 'went_well' ? '#successPoints' : '#failurePoints');
@@ -4618,7 +4961,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                         context: {
                             node_title: node.label || node.title || node.text || '',
                             node_description: node.description || node.content || '',
-                            emotions: Array.from(tooltip.querySelectorAll('input[name="reflection_emotion"]:checked')).map((input) => input.value),
+                            emotion_text: values('#reflectionEmotionText'),
                             went_well: values('#successPoints'),
                             went_well_reason: values('#completionReasonGood'),
                             did_not_go_well: values('#failurePoints'),
@@ -4636,13 +4979,52 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 if (data.introduction) {
                     const intro = document.createElement('p'); intro.textContent = data.introduction; resultEl.appendChild(intro);
                 }
+                const savedSelections = readUsedSuggestions();
                 (Array.isArray(data.perspectives) ? data.perspectives : []).forEach((item) => {
                     const card = document.createElement('div'); card.className = 'reflection-hint-item';
-                    const heading = document.createElement('strong'); heading.textContent = item.title || '考える視点'; card.appendChild(heading);
+                    card.dataset.suggestionField = field;
+                    card.dataset.suggestionTitle = item.title || '考える視点';
+                    card.dataset.suggestionQuestion = item.question || '';
+                    card.dataset.suggestionReason = item.reason || '';
+                    const headingRow = document.createElement('div'); headingRow.className = 'reflection-hint-heading-row';
+                    const choiceLabel = document.createElement('label'); choiceLabel.className = 'reflection-hint-choice';
+                    const checkbox = document.createElement('input'); checkbox.type = 'checkbox'; checkbox.className = 'reflection-hint-checkbox';
+                    checkbox.setAttribute('aria-label', `${item.title || '考える視点'}を採用する`);
+                    const selection = { field, title: item.title || '考える視点', question: item.question || '', reason: item.reason || '' };
+                    checkbox.checked = savedSelections.some((saved) => suggestionKey(saved) === suggestionKey(selection));
+                    card.classList.toggle('is-selected', checkbox.checked);
+                    checkbox.addEventListener('change', () => {
+                        card.classList.toggle('is-selected', checkbox.checked);
+                        const selected = readUsedSuggestions().filter((saved) => suggestionKey(saved) !== suggestionKey(selection));
+                        if (checkbox.checked) selected.push(selection);
+                        tooltip.dataset.usedHintSuggestions = JSON.stringify(selected);
+                        tooltip.dataset.usedSuggestionsChanged = '1';
+                        renderSavedUsedSuggestions(selected);
+                        const importButton = resultEl.querySelector('.reflection-hint-import-button');
+                        if (importButton) importButton.disabled = collectVisibleSelected(resultEl).length === 0;
+                        if (typeof tooltip._reflectionCheckState === 'function') tooltip._reflectionCheckState();
+                    });
+                    choiceLabel.appendChild(checkbox);
+                    const heading = document.createElement('strong'); heading.textContent = item.title || '考える視点';
+                    headingRow.append(choiceLabel, heading);
+                    card.appendChild(headingRow);
                     const question = document.createElement('p'); question.textContent = `考える問い：${item.question || ''}`; card.appendChild(question);
                     const reason = document.createElement('p'); reason.textContent = `この視点が役立つ理由：${item.reason || ''}`; card.appendChild(reason);
                     resultEl.appendChild(card);
                 });
+                if (Array.isArray(data.perspectives) && data.perspectives.length) {
+                    const importButton = document.createElement('button');
+                    importButton.type = 'button';
+                    importButton.className = 'reflection-hint-import-button';
+                    importButton.textContent = getHintLang() === 'ja' ? '選択した提案を入力欄に追加' : 'Add selected suggestions to field';
+                    importButton.disabled = collectVisibleSelected(resultEl).length === 0;
+                    importButton.addEventListener('click', () => appendSelectedDraft(resultEl, textarea, field));
+                    resultEl.appendChild(importButton);
+                    const status = document.createElement('span');
+                    status.className = 'reflection-hint-import-status';
+                    status.setAttribute('aria-live', 'polite');
+                    resultEl.appendChild(status);
+                }
                 if (data.encouragement) {
                     const encouragement = document.createElement('p'); encouragement.textContent = data.encouragement; resultEl.appendChild(encouragement);
                 }
@@ -4693,6 +5075,107 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         }
     }
 
+    setupEmotionVoiceInput(tooltip) {
+        const textarea = tooltip && tooltip.querySelector('#reflectionEmotionText');
+        const button = tooltip && tooltip.querySelector('#reflectionEmotionVoiceButton');
+        const status = tooltip && tooltip.querySelector('#reflectionEmotionVoiceStatus');
+        if (!textarea || !button || button.dataset.voiceBound === '1') return;
+        button.dataset.voiceBound = '1';
+
+        // This class method cannot access the language helper local to
+        // showFeedbackTooltip; resolve the language from the shared page state.
+        const getVoiceLang = () => {
+            if (window.currentLang === 'ja' || window.currentLang === 'en') return window.currentLang;
+            const toggle = document.getElementById('language-toggle');
+            return toggle && toggle.checked ? 'en' : 'ja';
+        };
+
+        const getRecognitionConstructor = () => window.SpeechRecognition || window.webkitSpeechRecognition || null;
+        let recognition = null;
+        let listening = false;
+        let baseText = '';
+        let finalText = '';
+        let interimText = '';
+        let hadError = false;
+        const separatorFor = (value) => value && !/[\s\n]$/.test(value) ? '\n' : '';
+        const dispatchInput = () => textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        const setStatus = (message) => { if (status) status.textContent = message; };
+        const refreshButton = () => {
+            button.textContent = listening
+                ? (getVoiceLang() === 'ja' ? '⏹ 音声入力を停止' : '⏹ Stop voice input')
+                : (getVoiceLang() === 'ja' ? '🎙️ 音声入力' : '🎙️ Voice input');
+        };
+        tooltip._refreshEmotionVoiceButton = refreshButton;
+
+        button.addEventListener('click', () => {
+            if (listening && recognition) {
+                recognition.stop();
+                setStatus(getVoiceLang() === 'ja' ? '音声入力を停止しています…' : 'Stopping voice input…');
+                return;
+            }
+            const Recognition = getRecognitionConstructor();
+            if (!Recognition) {
+                setStatus(getVoiceLang() === 'ja' ? 'このブラウザでは音声入力を利用できません。' : 'Voice input is not available in this browser.');
+                return;
+            }
+            recognition = new Recognition();
+            recognition.lang = getVoiceLang() === 'ja' ? 'ja-JP' : 'en-US';
+            recognition.continuous = true;
+            recognition.interimResults = true;
+            baseText = textarea.value;
+            finalText = '';
+            interimText = '';
+            hadError = false;
+            recognition.onstart = () => {
+                listening = true;
+                setStatus(getVoiceLang() === 'ja' ? '話してください。' : 'Speak now.');
+                refreshButton();
+            };
+            recognition.onresult = (event) => {
+                interimText = '';
+                for (let i = event.resultIndex; i < event.results.length; i += 1) {
+                    const transcript = event.results[i][0].transcript || '';
+                    if (event.results[i].isFinal) finalText += transcript;
+                    else interimText = transcript;
+                }
+                textarea.value = baseText + (finalText || interimText ? separatorFor(baseText) : '') + finalText + interimText;
+                dispatchInput();
+            };
+            recognition.onerror = (event) => {
+                hadError = true;
+                const messages = {
+                    'not-allowed': getVoiceLang() === 'ja' ? 'マイクの使用が許可されていません。' : 'Microphone access was not allowed.',
+                    'audio-capture': getVoiceLang() === 'ja' ? 'マイクが見つかりません。' : 'No microphone was found.',
+                    network: getVoiceLang() === 'ja' ? '音声入力の通信に失敗しました。' : 'Voice input network error.'
+                };
+                setStatus(messages[event.error] || (getVoiceLang() === 'ja' ? '音声入力でエラーが発生しました。' : 'Voice input encountered an error.'));
+                listening = false;
+                refreshButton();
+            };
+            recognition.onend = () => {
+                textarea.value = baseText + (finalText ? separatorFor(baseText) : '') + finalText;
+                if (finalText) dispatchInput();
+                listening = false;
+                recognition = null;
+                if (!hadError) {
+                    setStatus(finalText ? (getVoiceLang() === 'ja' ? '音声を入力しました。' : 'Speech added.') : '');
+                }
+                refreshButton();
+            };
+            try {
+                recognition.start();
+                setStatus(getVoiceLang() === 'ja' ? 'マイクを準備しています…' : 'Starting microphone…');
+            } catch (error) {
+                listening = false;
+                recognition = null;
+                setStatus(getVoiceLang() === 'ja' ? '音声入力を開始できませんでした。' : 'Could not start voice input.');
+                refreshButton();
+            }
+            refreshButton();
+        });
+        refreshButton();
+    }
+
     setupReflectionHistoryButton() {
         const historyBtn = document.getElementById('btnReflectionHistory');
         const tooltip = document.getElementById('feedbackTooltip');
@@ -4715,28 +5198,20 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
 
     restoreReflectionEmotion(tooltip, rawEmotion) {
         if (!tooltip || !rawEmotion) return;
+        let reflectionText = typeof rawEmotion === 'string' ? rawEmotion : '';
         try {
             const saved = typeof rawEmotion === 'string' ? JSON.parse(rawEmotion) : rawEmotion;
-            const selections = Array.isArray(saved)
-                ? saved
-                : (Array.isArray(saved.selections) ? saved.selections : (Array.isArray(saved.emotions) ? saved.emotions : []));
-            const otherText = saved.other || saved.emotion_other || '';
-            const contextText = saved.context || saved.emotion_context || '';
-            tooltip.querySelectorAll('input[name="reflection_emotion"]').forEach((input) => {
-                input.checked = selections.includes(input.value);
-                const option = input.closest('.reflection-emotion-option');
-                if (option) option.classList.toggle('is-selected', input.checked);
-            });
-            const otherInput = tooltip.querySelector('#reflectionEmotionOther');
-            if (otherInput) {
-                otherInput.hidden = !selections.includes('その他');
-                otherInput.value = otherText;
+            if (typeof saved === 'string') reflectionText = saved;
+            else if (saved && typeof saved === 'object') {
+                const selections = Array.isArray(saved.selections) ? saved.selections : (Array.isArray(saved.emotions) ? saved.emotions : []);
+                reflectionText = [selections.join('、'), saved.other || saved.emotion_other || '', saved.context || saved.emotion_context || ''].filter(Boolean).join('。');
             }
-            const contextInput = tooltip.querySelector('#reflectionEmotionContext');
-            if (contextInput) contextInput.value = contextText;
+            const emotionInput = tooltip.querySelector('#reflectionEmotionText');
+            if (emotionInput) emotionInput.value = reflectionText;
             if (typeof tooltip._resetEmotionOriginalValues === 'function') tooltip._resetEmotionOriginalValues();
         } catch (error) {
-            console.warn('emotion data could not be restored', error);
+            const emotionInput = tooltip.querySelector('#reflectionEmotionText');
+            if (emotionInput) emotionInput.value = reflectionText;
         }
     }
 
@@ -4778,8 +5253,18 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         const bad = this.escapeReflectionHtml(rec.evaluation_bad || '');
         const badReason = this.escapeReflectionHtml(rec.attribution_bad || '');
         const lessons = Array.isArray(rec.lessons) ? rec.lessons : [];
+        let usedSuggestions = Array.isArray(rec.used_suggestions) ? rec.used_suggestions : [];
+        if (typeof rec.used_suggestions === 'string') {
+            try { usedSuggestions = JSON.parse(rec.used_suggestions) || []; } catch (e) { usedSuggestions = []; }
+        }
         let savedEvaluation = null;
         try { savedEvaluation = rec.ai_evaluation ? (typeof rec.ai_evaluation === 'string' ? JSON.parse(rec.ai_evaluation) : rec.ai_evaluation) : null; } catch (e) {}
+        const statusClass = (status) => {
+            if (String(status || '').includes('一部確認')) return 'status-partial';
+            if (String(status || '').includes('確認できる')) return 'status-confirmed';
+            if (String(status || '').includes('確認できない') || String(status || '').includes('読み取れない')) return 'status-unconfirmed';
+            return 'status-unrated';
+        };
 
         const lessonsHtml = lessons.length > 0
             ? lessons.map((l) => {
@@ -4801,8 +5286,16 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             <div class="history-ai-evaluation">
                 <div class="history-lesson-title">🤖 AI評価</div>
                 <p>${this.escapeReflectionHtml(savedEvaluation.summary || '')}</p>
-                ${(Array.isArray(savedEvaluation.items) ? savedEvaluation.items : []).map((item) => `<div class="history-ai-evaluation-item"><strong>${this.escapeReflectionHtml(item.item || '')} — ${this.escapeReflectionHtml(item.status || '')}</strong>${item.assessment ? `<p>${this.escapeReflectionHtml(item.assessment)}</p>` : ''}${item.evidence ? `<p><b>評価根拠:</b> ${this.escapeReflectionHtml(item.evidence)}</p>` : ''}${item.suggestion ? `<p><b>改善案:</b> ${this.escapeReflectionHtml(item.suggestion)}</p>` : ''}</div>`).join('')}
+                ${(Array.isArray(savedEvaluation.items) ? savedEvaluation.items : []).map((item) => `<div class="history-ai-evaluation-item"><strong>${this.escapeReflectionHtml(item.item || '')} <span class="reflection-evaluation-status ${statusClass(item.status)}">${this.escapeReflectionHtml(item.status || '')}</span></strong>${item.assessment ? `<p>${this.escapeReflectionHtml(item.assessment)}</p>` : ''}${item.evidence ? `<p><b>評価根拠:</b> ${this.escapeReflectionHtml(item.evidence)}</p>` : ''}${item.suggestion ? `<p><b>改善案:</b> ${this.escapeReflectionHtml(item.suggestion)}</p>` : ''}</div>`).join('')}
                 ${savedEvaluation.coherence ? `<div class="history-ai-evaluation-item"><strong>全体のつながり — ${this.escapeReflectionHtml(savedEvaluation.coherence.status || '')}</strong><p>${this.escapeReflectionHtml(savedEvaluation.coherence.assessment || '')}</p><p><b>評価根拠:</b> ${this.escapeReflectionHtml(savedEvaluation.coherence.evidence || '')}</p><p><b>改善案:</b> ${this.escapeReflectionHtml(savedEvaluation.coherence.suggestion || '')}</p></div>` : ''}
+            </div>` : '';
+        const usedSuggestionsHtml = usedSuggestions.length ? `
+            <div class="history-used-suggestions">
+                <div class="history-lesson-title">💡 採用した考えるヒント</div>
+                <ul>${usedSuggestions.map((item) => {
+                    const fieldLabel = item.field === 'went_well' ? 'うまくいった点' : item.field === 'did_not_go_well' ? 'うまくいかなかった点' : '教訓';
+                    return `<li><b>${this.escapeReflectionHtml(fieldLabel)}</b> — <strong>${this.escapeReflectionHtml(item.title || '考える視点')}</strong><br>${this.escapeReflectionHtml(item.question || '')}${item.reason ? `<br><span>${this.escapeReflectionHtml(item.reason)}</span>` : ''}</li>`;
+                }).join('')}</ul>
             </div>` : '';
 
         return `
@@ -4818,6 +5311,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                             <div class="history-lesson-title"><span class="history-icon">💡</span>教訓</div>
                             <div class="history-lesson-list">${lessonsHtml}</div>
                         </div>
+                        ${usedSuggestionsHtml}
                         <div class="history-section">
                             <div class="history-section-title history-good"><span class="history-icon">😊</span>うまくいった点</div>
                             <div class="history-section-content">${good || '-'}</div>
@@ -4867,6 +5361,10 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 const records = Array.isArray(res.records) ? res.records : [];
                 const currentTooltip = document.getElementById('feedbackTooltip');
                 const latestEvaluation = records.length > 0 ? records[0].ai_evaluation : '';
+                if (currentTooltip && records.length > 0 && currentTooltip.dataset.usedSuggestionsChanged !== '1') {
+                    currentTooltip.dataset.usedHintSuggestions = JSON.stringify(Array.isArray(records[0].used_suggestions) ? records[0].used_suggestions : []);
+                    if (typeof currentTooltip._renderUsedHintSummary === 'function') currentTooltip._renderUsedHintSummary(Array.isArray(records[0].used_suggestions) ? records[0].used_suggestions : []);
+                }
                 if (currentTooltip && records.length > 0 && currentTooltip.dataset.emotionChanged !== '1' && records[0].emotion) {
                     this.restoreReflectionEmotion(currentTooltip, records[0].emotion);
                 }
@@ -4911,7 +5409,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             attribution: payload.attribution || '',
             attribution_bad: payload.attribution_bad || '',
             emotion: payload.emotion || '',
-            ai_evaluation: payload.ai_evaluation || ''
+            ai_evaluation: payload.ai_evaluation || '',
+            used_suggestions: JSON.stringify(Array.isArray(payload.used_suggestions) ? payload.used_suggestions : [])
         };
 
         if (payload.lessons && payload.lessons.length > 0) {
@@ -4954,9 +5453,6 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         const cancelButton = document.getElementById("btnCancelFeedback");
 
         const originalValues = {};
-        const getSelectedEmotionValues = () => Array.from(tooltip.querySelectorAll('input[name="reflection_emotion"]:checked'))
-            .map((input) => input.value).sort();
-        let originalEmotionSelections = getSelectedEmotionValues();
         const getAllTextareas = () => Array.from(tooltip.querySelectorAll('textarea'));
 
         const translateFeedbackTextareas = async (tooltipEl) => {
@@ -5014,10 +5510,9 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 }
             });
             if (tooltip.dataset.aiEvaluationChanged === '1') isChanged = true;
-            const selectedEmotions = getSelectedEmotionValues();
-            if (selectedEmotions.length > 0) hasAnyText = true;
-            if (JSON.stringify(selectedEmotions) !== JSON.stringify(originalEmotionSelections)) isChanged = true;
-
+            const usedSuggestions = (() => { try { return JSON.parse(tooltip.dataset.usedHintSuggestions || '[]'); } catch (e) { return []; } })();
+            if (usedSuggestions.length > 0) hasAnyText = true;
+            if (tooltip.dataset.usedSuggestionsChanged === '1') isChanged = true;
             if (mode === 'initial-complete') {
                 if (finishBtn) {
                     if (hasAnyText) {
@@ -5048,9 +5543,8 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         tooltip._reflectionCheckState = checkState;
 
         tooltip._resetEmotionOriginalValues = () => {
-            originalEmotionSelections = getSelectedEmotionValues();
             tooltip.dataset.emotionChanged = '';
-            checkState();
+            snapshotOriginalValues().then(checkState);
         };
 
         if (cancelButton) {
@@ -5093,6 +5587,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             if (!tooltip.dataset.aiEvaluation) return;
             tooltip.dataset.aiEvaluation = '';
             tooltip.dataset.aiEvaluationChanged = '';
+            tooltip.querySelectorAll('.reflection-evaluation-bubble').forEach((bubble) => bubble.remove());
             const resultPanel = tooltip.querySelector('#reflectionEvaluationResult');
             if (resultPanel) {
                 resultPanel.hidden = false;
@@ -5101,6 +5596,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         };
         tooltip.addEventListener('input', (e) => {
             if (e.target.tagName.toLowerCase() === 'textarea') {
+                if (e.target.matches('#reflectionEmotionText')) tooltip.dataset.emotionChanged = '1';
                 invalidateEvaluationAfterEdit();
                 if (!e.target.dataset.trackerId) {
                     const id = e.target.id || e.target.name || Math.random().toString();
@@ -5110,14 +5606,6 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 checkState();
             }
         });
-        tooltip.addEventListener('change', (e) => {
-            if (e.target.matches('input[name="reflection_emotion"]')) {
-                tooltip.dataset.emotionChanged = '1';
-                invalidateEvaluationAfterEdit();
-                checkState();
-            }
-        });
-
         // 初期の状態チェックを実行
         checkState();
         
@@ -5150,11 +5638,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             const completionReasonGood = getValOrOriginal(document.getElementById("completionReasonGood"));
             const completionReasonBad = getValOrOriginal(document.getElementById("completionReasonBad"));
             const completionReason = [completionReasonGood, completionReasonBad].filter(Boolean).join('\n\n');
-            const emotionData = {
-                selections: Array.from(tooltip.querySelectorAll('input[name="reflection_emotion"]:checked')).map((input) => input.value),
-                other: getValOrOriginal(document.getElementById('reflectionEmotionOther')),
-                context: getValOrOriginal(document.getElementById('reflectionEmotionContext'))
-            };
+            const emotionData = getValOrOriginal(tooltip.querySelector('#reflectionEmotionText'));
             
             // タブ形式の教訓を収集（複数教訓対応）
             let lessonsArray = [];
@@ -5225,8 +5709,9 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                 evaluation_bad: failurePoints,
                 attribution: completionReasonGood,
                 attribution_bad: completionReasonBad,
-                emotion: JSON.stringify(emotionData),
+                emotion: emotionData,
                 ai_evaluation: tooltip.dataset.aiEvaluation || '',
+                used_suggestions: (() => { try { return JSON.parse(tooltip.dataset.usedHintSuggestions || '[]'); } catch (e) { return []; } })(),
                 lessons: lessonsArray.map((l) => ({
                     lesson: l.lesson || l.lesson_learned || '',
                     why_important: l.why_important || '',
@@ -5237,6 +5722,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
             const historySavePromise = this.saveReflectionHistoryRecord(historyPayload);
             historySavePromise.then(() => {
                 tooltip.dataset.aiEvaluationChanged = '';
+                tooltip.dataset.usedSuggestionsChanged = '';
                 if (typeof tooltip._resetEmotionOriginalValues === 'function') tooltip._resetEmotionOriginalValues();
                 const existingSaveError = tooltip.querySelector('.reflection-evaluation-save-error');
                 if (existingSaveError) existingSaveError.remove();
@@ -5344,7 +5830,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                                     challengesAndLearnings: challengesAndLearnings || '',
                                     whenApplicable: whenApplicable || '',
                                     whyImportant: (typeof whyImportantText !== 'undefined') ? whyImportantText : '',
-                                    emotion: JSON.stringify(emotionData),
+                                    emotion: emotionData,
                                     aiEvaluation: tooltip.dataset.aiEvaluation || ''
                                 }
                             });
@@ -5370,7 +5856,7 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
                                     challengesAndLearnings: challengesAndLearnings || '',
                                     whenApplicable: whenApplicable || '',
                                     whyImportant: (typeof whyImportantText !== 'undefined') ? whyImportantText : '',
-                                    emotion: JSON.stringify(emotionData),
+                                    emotion: emotionData,
                                     aiEvaluation: tooltip.dataset.aiEvaluation || ''
                                 }
                             };

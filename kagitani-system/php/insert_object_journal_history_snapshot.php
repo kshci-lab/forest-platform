@@ -105,6 +105,14 @@ try {
     if (!in_array('object_journal_reflection_id', $refCols, true) || !in_array('object_journal_id', $refCols, true) || !in_array('journal_history_id', $refCols, true)) {
         throw new Exception('object_journal_reflections missing required columns');
     }
+    $hasUsedSuggestions = in_array('used_suggestions', $refCols, true);
+    if (!$hasUsedSuggestions) {
+        foreach ($reflections as $reflection) {
+            if (is_array($reflection) && !empty($reflection['used_suggestions'])) {
+                throw new Exception('used_suggestions column is missing; apply migrations/2026_11_add_used_reflection_hints.sql');
+            }
+        }
+    }
     $lessonCols = get_table_columns($mysqli, 'object_journal_lesson-learneds');
     if (!in_array('object_journal_reflection_id', $lessonCols, true) || !in_array('lesson_learned', $lessonCols, true)) {
         throw new Exception('object_journal_lesson-learneds missing required columns');
@@ -149,6 +157,7 @@ try {
             'reflection_text' => $reflection['reflection_text'] ?? '',
             'ai_evaluation' => $reflection['ai_evaluation'] ?? '',
             'emotion' => $reflection['emotion'] ?? '',
+            'used_suggestions' => is_array($reflection['used_suggestions'] ?? null) ? json_encode($reflection['used_suggestions'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : ($reflection['used_suggestions'] ?? '[]'),
             'created_at' => $seqNow,
             'update_at' => $seqNow,
             'updated_at' => $seqNow,

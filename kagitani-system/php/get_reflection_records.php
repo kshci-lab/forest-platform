@@ -19,6 +19,12 @@ if (!$tbl_res || $tbl_res->num_rows === 0) {
 }
 
 // Check lesson table and reflection_id column
+$record_columns = [];
+$record_columns_result = $mysqli->query("SHOW COLUMNS FROM object_reflection_records");
+if ($record_columns_result) {
+    while ($column = $record_columns_result->fetch_assoc()) $record_columns[] = $column['Field'];
+}
+$used_suggestions_select = in_array('used_suggestions', $record_columns, true) ? 'r.used_suggestions' : "'' AS used_suggestions";
 $lesson_table_exists = false;
 $lesson_has_reflection_id = false;
 $lesson_tbl_res = $mysqli->query("SHOW TABLES LIKE 'object_lesson-learneds'");
@@ -31,14 +37,14 @@ if ($lesson_tbl_res && $lesson_tbl_res->num_rows > 0) {
 }
 
 if ($lesson_table_exists && $lesson_has_reflection_id) {
-        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, r.created_at,
+        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, {$used_suggestions_select}, r.created_at,
                    l.object_le_id, l.lesson_learned, l.why_important, l.opportunity, l.created_at AS lesson_created_at
             FROM object_reflection_records r
             LEFT JOIN `object_lesson-learneds` l ON r.reflection_id = l.reflection_id AND l.deleted = 0
             WHERE r.object_node_id = ?
             ORDER BY r.created_at DESC, l.created_at ASC";
 } else {
-        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, r.created_at
+        $sql = "SELECT r.reflection_id, r.object_node_id, r.evaluation_good, r.attribution, r.evaluation_bad, r.attribution_bad, r.emotion, r.ai_evaluation, {$used_suggestions_select}, r.created_at
             FROM object_reflection_records r
             WHERE r.object_node_id = ?
             ORDER BY r.created_at DESC";
@@ -65,6 +71,7 @@ if ($res) {
     while ($row = $res->fetch_assoc()) {
         $rid = $row['reflection_id'];
         if (!isset($index[$rid])) {
+            $usedSuggestions = json_decode($row['used_suggestions'] ?? '', true);
             $index[$rid] = count($records);
             $records[] = [
                 'reflection_id' => $row['reflection_id'],
@@ -75,6 +82,7 @@ if ($res) {
                 'attribution_bad' => $row['attribution_bad'],
                 'emotion' => isset($row['emotion']) ? $row['emotion'] : '',
                 'ai_evaluation' => isset($row['ai_evaluation']) ? $row['ai_evaluation'] : '',
+                'used_suggestions' => is_array($usedSuggestions) ? $usedSuggestions : [],
                 'created_at' => $row['created_at'],
                 'lessons' => []
             ];

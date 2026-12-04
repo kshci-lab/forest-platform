@@ -30,6 +30,8 @@ try {
     $selectColumns = ['object_journal_reflection_id', 'object_journal_id', 'journal_history_id', 'evaluation_good', 'evaluation_bad', 'attribution', 'attribution_bad', 'created_at', 'update_at', 'deleted'];
     if (in_array('emotion', $columns, true)) $selectColumns[] = 'emotion';
     if (in_array('ai_evaluation', $columns, true)) $selectColumns[] = 'ai_evaluation';
+    if (in_array('used_suggestions', $columns, true)) $selectColumns[] = 'used_suggestions';
+    else $selectColumns[] = "'' AS used_suggestions";
     $sql = "SELECT " . implode(', ', $selectColumns) . " FROM object_journal_reflections WHERE object_journal_id = ? AND deleted = 0 AND journal_history_id IS NOT NULL ORDER BY created_at ASC";
     if ($stmt = $mysqli->prepare($sql)) {
         $debug[] = 'prepared reflection select';

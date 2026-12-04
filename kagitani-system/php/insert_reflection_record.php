@@ -45,6 +45,18 @@ $attribution = $_POST['attribution'] ?? $_POST['attribution_good'] ?? ($body['at
 $attribution_bad = $_POST['attribution_bad'] ?? ($body['attribution_bad'] ?? '');
 $emotion = $_POST['emotion'] ?? ($body['emotion'] ?? '');
 $ai_evaluation = $_POST['ai_evaluation'] ?? ($body['ai_evaluation'] ?? '');
+$used_suggestions_raw = $_POST['used_suggestions'] ?? ($body['used_suggestions'] ?? []);
+$used_suggestions = [];
+if (is_string($used_suggestions_raw)) {
+    $decodedSuggestions = json_decode($used_suggestions_raw, true);
+    if (is_array($decodedSuggestions)) $used_suggestions = $decodedSuggestions;
+} elseif (is_array($used_suggestions_raw)) {
+    $used_suggestions = $used_suggestions_raw;
+}
+$used_suggestions = array_values(array_filter(array_slice($used_suggestions, 0, 30), function ($item) {
+    return is_array($item) && trim((string)($item['question'] ?? '')) !== '';
+}));
+$used_suggestions_json = json_encode($used_suggestions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 $lessons_raw = $_POST['lessons'] ?? $_POST['lessons_json'] ?? ($body['lessons'] ?? ($body['lessons_json'] ?? null));
 $lessons = [];
@@ -60,11 +72,11 @@ $created_at = date('Y-m-d H:i:s');
 
 $mysqli->begin_transaction();
 try {
-    $stmt = $mysqli->prepare("INSERT INTO object_reflection_records (reflection_id, object_node_id, evaluation_good, attribution, evaluation_bad, attribution_bad, emotion, ai_evaluation, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+    $stmt = $mysqli->prepare("INSERT INTO object_reflection_records (reflection_id, object_node_id, evaluation_good, attribution, evaluation_bad, attribution_bad, emotion, ai_evaluation, used_suggestions, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
     if (!$stmt) {
         throw new Exception('prepare failed: ' . $mysqli->error);
     }
-    $stmt->bind_param('sssssssss', $reflection_id, $object_node_id, $evaluation_good, $attribution, $evaluation_bad, $attribution_bad, $emotion, $ai_evaluation, $created_at);
+    $stmt->bind_param('ssssssssss', $reflection_id, $object_node_id, $evaluation_good, $attribution, $evaluation_bad, $attribution_bad, $emotion, $ai_evaluation, $used_suggestions_json, $created_at);
     $stmt->execute();
     if ($stmt->error) {
         throw new Exception('insert reflection failed: ' . $stmt->error);

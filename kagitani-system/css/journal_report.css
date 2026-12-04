@@ -1059,6 +1059,18 @@ body.jr-measuring .jr-lesson-tab-content::before {
   border-left: 3px solid #7ba9a3;
   background: #fff;
 }
+.jr-ai-hint-item.is-selected { border-left-color: #2c7a7b; background: #eaf6f3; box-shadow: inset 0 0 0 1px rgba(44, 122, 123, .24); }
+.jr-ai-hint-heading-row { display: flex; align-items: flex-start; gap: 8px; }
+.jr-ai-hint-choice { display: inline-flex; flex: 0 0 30px; min-width: 30px; min-height: 30px; align-items: center; justify-content: center; margin: -5px 0 0 -5px; cursor: pointer; }
+.jr-ai-hint-choice input { width: 18px; height: 18px; margin: 0; accent-color: #2c7a7b; cursor: pointer; }
+.jr-ai-hint-heading-row strong { padding-top: 1px; }
+.jr-ai-hint-import-button { display: inline-flex; min-height: 36px; align-items: center; margin: 10px 0 4px; padding: 7px 11px; border: 1px solid #7da9a5; border-radius: 7px; background: #fff; color: #285c59; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.jr-ai-hint-import-button:hover:not(:disabled) { background: #eaf6f3; }
+.jr-ai-hint-import-button:disabled { opacity: .55; cursor: not-allowed; }
+.jr-ai-hint-import-status { display: block; color: #526b68; font-size: 12px; }
+.jr-used-hints-record { margin: 12px 0; padding: 10px 12px; border: 1px solid #b9d4d0; border-radius: 8px; background: #f2f9f8; color: #285c59; font-size: 12px; line-height: 1.55; }
+.jr-used-hints-record ul { margin: 7px 0 0; padding-left: 20px; }
+.jr-used-hints-record li + li { margin-top: 6px; }
 .jr-ai-hint-item p,
 .jr-ai-evaluation-item p,
 .jr-history-ai-item p { margin: 5px 0 0; }
@@ -1070,6 +1082,34 @@ body.jr-measuring .jr-lesson-tab-content::before {
   font-weight: 600;
 }
 .jr-ai-evaluation-summary { font-weight: 600; }
+.jr-ai-evaluation-status { margin-left: 8px; font-size: .92em; font-weight: 700; }
+.jr-ai-evaluation-status.status-confirmed { color: #16803c; }
+.jr-ai-evaluation-status.status-partial { color: #c56a08; }
+.jr-ai-evaluation-status.status-unconfirmed { color: #c62828; }
+.jr-ai-evaluation-status.status-unrated { color: #58616b; }
+.jr-ai-evaluation-bubble {
+  position: relative;
+  margin: 10px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #b9d4d0;
+  border-radius: 10px;
+  background: #f2f9f8;
+  box-shadow: 0 3px 10px rgba(34, 76, 72, .08);
+  color: #243746;
+}
+.jr-ai-evaluation-bubble::before {
+  position: absolute;
+  top: -7px;
+  left: 20px;
+  width: 12px;
+  height: 12px;
+  border-top: 1px solid #b9d4d0;
+  border-left: 1px solid #b9d4d0;
+  background: #f2f9f8;
+  content: "";
+  transform: rotate(45deg);
+}
+.jr-ai-evaluation-bubble .jr-ai-evaluation-item { margin: 0; padding: 0; border: 0; }
 .jr-ai-context-menu {
   position: fixed;
   z-index: 100000;
@@ -1092,3 +1132,43 @@ body.jr-measuring .jr-lesson-tab-content::before {
 }
 .jr-ai-context-menu button:hover { background: #eef5f4; }
 .jr-history-ai-evaluation { border-color: #d6e5e2; }
+.jr-reflection-step[hidden],
+.jr-reflection-step-controls[hidden],
+.jr-save-btn[hidden],
+.jr-ai-evaluate-button[hidden],
+.jr-ai-evaluation-result[hidden],
+.jr-lesson-tab-container[hidden],
+.jr-lesson-tab-add[hidden] { display: none !important; }
+.jr-reflection-step-controls {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid #d6e5e2;
+  border-radius: 9px;
+  background: #f7faf9;
+}
+.jr-reflection-step-progress { color: #526b68; font-size: 13px; font-weight: 700; }
+.jr-reflection-step-controls button {
+  min-height: 38px;
+  padding: 8px 14px;
+  border: 1px solid #a9c0bd;
+  border-radius: 7px;
+  background: #fff;
+  color: #285c59;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.jr-reflection-step-controls .jr-reflection-step-next { border-color: #2c7a7b; background: #2c7a7b; color: #fff; }
+.jr-reflection-step-controls button:disabled { opacity: .5; cursor: default; }
+.jr-reflection-step + .jr-reflection-step { margin-top: 12px; }
+.jr-emotion-voice-button { margin: 6px 0 2px; }
+.jr-emotion-voice-status { display: inline-block; margin: 4px 0; }
+@media (max-width: 480px) {
+  .jr-reflection-step-controls { grid-template-columns: 1fr 1fr; }
+  .jr-reflection-step-progress { grid-column: 1 / -1; }
+  .jr-ai-hint-choice { flex-basis: 34px; min-width: 34px; min-height: 34px; }
+}
