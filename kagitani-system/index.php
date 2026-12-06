@@ -1,5 +1,8 @@
 <?php
 session_start();
+if (empty($_SESSION['MEETING_AI_LOG_CSRF'])) {
+    $_SESSION['MEETING_AI_LOG_CSRF'] = bin2hex(random_bytes(32));
+}
 require("../php/connect_db.php");
 require("php/sheet.php");
 
@@ -71,6 +74,7 @@ if(isset($_POST["myFileImage"])){ //imageFileImage
         <link rel="stylesheet" type="text/css" href="css/goal.css">
         <link rel="stylesheet" type="text/css" href="../css/button.css">
         <link rel="stylesheet" type="text/css" href="css/feedback-style.css?v=<?=time()?>">
+        <link rel="stylesheet" type="text/css" href="css/meeting-ai-logs.css?v=3">
         <!-- <link rel="stylesheet" type="text/css" href="../css/thinking-process-network.css" /> -->
         
         <style>
@@ -1282,6 +1286,7 @@ try {
                         <div id="area">
 
                             <div id="jsmind_nav">
+                                <button type="button" class="meeting-ai-log-launcher" id="meetingAiLogOpen">研究ミーティング資料</button>
                                 <div class="main-map-toolbar-v3">
                                     <div class="toolbar-group">
                                         <button class="toolbar-btn" id="addQNodeBtn" onclick="add_Qnode();">
@@ -2332,8 +2337,58 @@ try {
         </div>
 
 
+        <dialog id="meetingAiLogDialog" class="meeting-ai-log-dialog" aria-labelledby="meetingAiLogTitle">
+            <div class="meeting-ai-log-dialog-header">
+                <div>
+            <h2 id="meetingAiLogTitle">研究ミーティング資料</h2>
+                    <p>ログは現在の研究マップに保存され、アップロードした本人だけが閲覧できます。</p>
+                </div>
+                <button type="button" class="meeting-ai-log-close" id="meetingAiLogClose" aria-label="閉じる">×</button>
+            </div>
+            <form id="meetingAiLogUploadForm" enctype="multipart/form-data">
+                <label for="meetingAiLogFile">研究ミーティング資料（XML・PDF・Word .docx、20 MB以下）</label>
+                <input id="meetingAiLogFile" name="meeting_file" type="file" accept=".xml,.pdf,.docx,application/xml,text/xml,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" required>
+                <button type="submit" id="meetingAiLogUploadButton">資料を保存</button>
+            </form>
+            <p class="meeting-ai-privacy-note">PDFはテキストを抽出できる先頭100ページまで対応します。スキャン画像のみのPDF、暗号化PDF、旧式Word（.doc）は対象外です。ファイルは20 MB以下、抽出本文は合計10万文字以下です。</p>
+            <p class="meeting-ai-log-status" id="meetingAiLogStatus" role="status" aria-live="polite"></p>
+            <section aria-labelledby="meetingAiLogListTitle">
+                <h3 id="meetingAiLogListTitle">保存済み資料</h3>
+                <p>AIに提案を求める資料にチェックを入れてください（最大5件）。資料の確認だけでは解析対象に選ばれません。</p>
+                <div id="meetingAiLogList"></div>
+            </section>
+            <section id="meetingAiLogPreviewSection" hidden aria-labelledby="meetingAiLogPreviewTitle">
+                <h3 id="meetingAiLogPreviewTitle">本文プレビュー</h3>
+                <p id="meetingAiLogPreviewSummary"></p>
+                <ol id="meetingAiLogPreview"></ol>
+            </section>
+            <section id="meetingAiSuggestionControls" hidden aria-labelledby="meetingAiSuggestionTitle">
+                <h3 id="meetingAiSuggestionTitle">AIに候補を提案してもらう</h3>
+                <label for="meetingAiTargetMode">候補を作るマップ</label>
+                <select id="meetingAiTargetMode">
+                    <option value="questions">思考整理マップの問い</option>
+                    <option value="methods">問い手段導出マップの研究手段</option>
+                </select>
+                <p id="meetingAiTargetContext" class="meeting-ai-target-context"></p>
+                <button type="button" id="meetingAiSelectTargetButton">マップ上で追加先を選び直す</button>
+                <label class="meeting-ai-consent">
+                    <input id="meetingAiConsent" type="checkbox">
+                    <span>選択した資料すべての抽出本文と、選択中ノードおよびそのマップ文脈をOpenAIへ送信することに同意します。</span>
+                </label>
+                <p class="meeting-ai-privacy-note">話者名とユーザーIDは送信しません。AIは候補作成時だけ利用し、回答はアプリ内に保存しません。提案の根拠には資料名と発話番号・ページ・段落などの位置を表示します。研究情報の外部送信に問題がないことを確認してください。</p>
+                <button type="button" id="meetingAiAnalyzeButton" disabled>OpenAIに送信して候補を作成</button>
+            </section>
+            <section id="meetingAiSuggestionsSection" hidden aria-labelledby="meetingAiSuggestionsTitle">
+                <h3 id="meetingAiSuggestionsTitle">提案候補</h3>
+                <p id="meetingAiSuggestionsSummary"></p>
+                <div id="meetingAiSuggestions"></div>
+                <div id="meetingAiFollowupQuestions"></div>
+            </section>
+        </dialog>
+        <script>window.meetingAiLogCsrfToken = <?=json_encode($_SESSION['MEETING_AI_LOG_CSRF'])?>;</script>
+        <script type="text/javascript" src="js/meeting-ai-logs.js?v=11"></script>
         <script type="text/javascript" src="js/second_advice.js"></script>
-        <script type="text/javascript" src="js/mindmap.js"></script>
+        <script type="text/javascript" src="js/mindmap.js?v=20261204-ai-adoption"></script>
         <script type="text/javascript" src="js/add_node.js"></script>
         <!-- <script type="text/javascript" src="js/smart-goals.js"></script> -->
         <script type="text/javascript" src="../js/node_tag.js"></script>

@@ -2469,6 +2469,39 @@ class ThinkingProcess { // forestMRN: forest Meeting Reflection Network
         });
     }
 
+    addMeetingAiSuggestedMeans(parentNodeId, suggestedContent) {
+        const label = String(suggestedContent || '').trim();
+        const parentNode = this.nodes.get(parentNodeId);
+        if (!label || !parentNode || this.isViewingPastData || parentNode.shape === 'ellipse') return false;
+        const siblingIds = this.edges.get()
+            .filter((edge) => String(edge.from) === String(parentNodeId))
+            .map((edge) => edge.to);
+        const normalizedLabel = label.replace(/[\s\r\n]/g, '');
+        const duplicate = siblingIds.some((id) => {
+            const sibling = this.nodes.get(id);
+            return sibling && String(sibling.label || '').replace(/[\s\r\n]/g, '') === normalizedLabel;
+        });
+        if (duplicate) return false;
+
+        const positions = this.ownNetwork.getPositions([parentNodeId]);
+        const parentPosition = positions[parentNodeId] || { x: parentNode.x || 0, y: parentNode.y || 0 };
+        const parentBounds = this.ownNetwork.getBoundingBox(parentNodeId);
+        const newNodeId = this.generateUniqueNumberText();
+        this.addNode(newNodeId, label, 'step', parentPosition.x, parentBounds ? parentBounds.bottom + 80 : parentPosition.y + 80);
+        if (!this.addEdgeBetweenNodes(parentNodeId, newNodeId)) {
+            this.nodes.remove(newNodeId);
+            defaultRecordThinkingProcess.delete_db_Node(newNodeId);
+            return false;
+        }
+        this.selectId = newNodeId;
+        sessionStorage.setItem('currentSelectId', newNodeId);
+        this.ownNetwork.selectNodes([newNodeId]);
+        this.ownNetwork.focus(newNodeId, { animation: { duration: 350 } });
+        this.onNodeSelectedForToolbar({ nodes: [newNodeId] });
+        this.ensureAiSuggestionButton(newNodeId);
+        return true;
+    }
+
     async requestAiSuggestion(nodeId) {
         const node = nodeId ? this.nodes.get(nodeId) : null;
         if (!node) return;

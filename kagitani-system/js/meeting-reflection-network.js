@@ -1422,6 +1422,7 @@ const getXMLTagInfo = () => {
 const setUploadedXMLData = (file_input_btn_id, xml_area_id) => {
   // 読み込んだXMLファイルの中身を一度，HTML上にDisplayする（要素とかを取得する処理をしやすくするため）
   const btn = document.getElementById(file_input_btn_id);
+  if (!btn) return;
   btn.addEventListener("click", () => {
       btn.addEventListener("change", (evt) => {
           const file = evt.target.files;

@@ -401,9 +401,10 @@ async function add_node(){
 }
 
 //問いノード追加ボタンで問いノードを追加する
-async function add_Qnode(){
+async function add_Qnode(initialContent, parentNodeId){
 
-    var parent_node = _jm.get_selected_node();
+    var parent_node = parentNodeId ? _jm.get_node(parentNodeId) : _jm.get_selected_node();
+    if (!parent_node) return null;
 
     for(key in parent_node){
 
@@ -417,7 +418,7 @@ async function add_Qnode(){
 
     var nodeid = jsMind.util.uuid.newid();//idの生成
     var versionid = jsMind.util.uuid.newid(); //hatakeyama
-    var topic = 'New Node';
+    var topic = (typeof initialContent === 'string' && initialContent.trim()) ? initialContent.trim() : 'New Node';
     var node = _jm.add_node(parent_node, nodeid, topic);
 
     //問いノードのnode_type_idを取得
@@ -450,7 +451,8 @@ async function add_Qnode(){
                       concept_id : jmnode[i].getAttribute("concept_id"),
                       x : jmnode[i].style.left,
                       y : jmnode[i].style.top,
-                      content : jmnode[i].innerHTML
+                      // DOMの描画状態に依存せず、採用時の問い本文を保存する
+                      content : topic
                     },
               success:function(result){
                 if(result){ console.log(result);}
@@ -483,7 +485,7 @@ async function add_Qnode(){
             Record_activities(nodeid,
                               parent_id,
                               "add",
-                              jmnode[i].innerHTML,
+                              topic,
                               jmnode[i].getAttribute("concept_id"),
                               "question",
                               jsMind.util.uuid.newid()
@@ -499,6 +501,8 @@ async function add_Qnode(){
         data: { update : "map" }
 
     });
+
+    return nodeid;
 
 }
 

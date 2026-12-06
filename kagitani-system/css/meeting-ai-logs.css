@@ -1,0 +1,67 @@
+.meeting-ai-log-launcher {
+    margin: 0 0 10px;
+    padding: 9px 14px;
+    border: 1px solid #4263eb;
+    border-radius: 8px;
+    background: #eef2ff;
+    color: #253b80;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.meeting-ai-log-dialog {
+    width: min(680px, calc(100vw - 28px));
+    max-width: 680px;
+    max-height: min(82vh, 850px);
+    padding: 22px;
+    border: 0;
+    border-radius: 14px;
+    color: #172033;
+    box-shadow: 0 18px 60px rgba(15, 23, 42, .28);
+}
+.meeting-ai-log-dialog::backdrop { background: rgba(15, 23, 42, .52); }
+.meeting-ai-log-dialog h2, .meeting-ai-log-dialog h3 { margin: 0 0 9px; }
+.meeting-ai-log-dialog p { line-height: 1.55; }
+.meeting-ai-log-dialog-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.meeting-ai-log-dialog-header p { margin: 0 0 16px; color: #566176; }
+.meeting-ai-log-close { border: 0; background: transparent; font-size: 28px; cursor: pointer; }
+#meetingAiLogUploadForm { display: grid; gap: 10px; padding: 15px; background: #f5f7fb; border-radius: 10px; }
+#meetingAiLogUploadForm button, .meeting-ai-log-actions button { justify-self: start; border: 1px solid #4263eb; border-radius: 7px; background: #4263eb; color: white; padding: 8px 13px; cursor: pointer; }
+#meetingAiLogUploadForm button:disabled, .meeting-ai-log-actions button:disabled { opacity: .6; cursor: wait; }
+.meeting-ai-log-status { min-height: 1.5em; color: #344054; }
+.meeting-ai-log-list { display: grid; gap: 8px; padding: 0; list-style: none; }
+.meeting-ai-log-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px; border: 1px solid #dbe1ea; border-radius: 8px; }
+.meeting-ai-log-meta { min-width: 0; overflow-wrap: anywhere; }
+.meeting-ai-log-meta small { display: block; margin-top: 3px; color: #667085; }
+.meeting-ai-log-actions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+.meeting-ai-log-select { display: inline-flex; align-items: center; gap: 5px; color: #344054; white-space: nowrap; }
+.meeting-ai-log-select input { width: 16px; height: 16px; }
+.meeting-ai-log-actions .delete { border-color: #b42318; background: white; color: #b42318; }
+#meetingAiLogPreview { max-height: 300px; overflow: auto; padding-left: 28px; }
+#meetingAiLogPreview li { padding: 8px 5px; border-bottom: 1px solid #eaecf0; white-space: pre-wrap; overflow-wrap: anywhere; }
+#meetingAiLogPreview li small { display: block; color: #667085; margin-bottom: 3px; }
+#meetingAiSuggestionControls { margin-top: 20px; padding: 15px; border: 1px solid #d6def5; border-radius: 10px; background: #f7f8ff; }
+#meetingAiSuggestionControls > label:not(.meeting-ai-consent) { display: block; margin: 10px 0 5px; font-weight: 700; }
+#meetingAiTargetMode { width: 100%; max-width: 100%; padding: 8px; }
+.meeting-ai-target-context { min-height: 1.4em; margin: 8px 0; color: #475467; overflow-wrap: anywhere; }
+.meeting-ai-consent { display: flex; gap: 9px; align-items: flex-start; margin-top: 12px; line-height: 1.5; }
+.meeting-ai-consent input { margin-top: 4px; flex: 0 0 auto; }
+.meeting-ai-privacy-note { color: #5b6475; font-size: 13px; }
+#meetingAiAnalyzeButton { border: 0; border-radius: 7px; background: #4263eb; color: #fff; padding: 10px 14px; font: inherit; font-weight: 700; cursor: pointer; }
+#meetingAiAnalyzeButton:disabled { opacity: .5; cursor: not-allowed; }
+.meeting-ai-suggestion-card { margin: 12px 0; padding: 14px; border: 1px solid #cdd5df; border-radius: 10px; background: white; }
+.meeting-ai-suggestion-card textarea { box-sizing: border-box; width: 100%; min-height: 82px; margin: 8px 0; padding: 9px; font: inherit; line-height: 1.5; }
+.meeting-ai-suggestion-card p { margin: 7px 0; }
+.meeting-ai-suggestion-card ul { margin: 5px 0 8px; padding-left: 22px; }
+.meeting-ai-evidence { padding: 8px 10px; border-left: 3px solid #91a7ff; background: #f6f8ff; white-space: pre-wrap; overflow-wrap: anywhere; }
+.meeting-ai-evidence small { display: block; margin-bottom: 3px; color: #53627d; }
+.meeting-ai-card-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.meeting-ai-card-actions button { border: 1px solid #4263eb; border-radius: 7px; padding: 8px 12px; background: #4263eb; color: white; font: inherit; cursor: pointer; }
+.meeting-ai-card-actions .reject { background: white; color: #475467; border-color: #98a2b3; }
+.meeting-ai-card-actions button:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 560px) {
+    .meeting-ai-log-dialog { padding: 16px; }
+    .meeting-ai-log-list li { display: grid; }
+    .meeting-ai-log-actions { width: 100%; }
+    .meeting-ai-log-actions button { flex: 1; }
+}
